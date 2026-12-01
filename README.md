@@ -11,6 +11,17 @@ npm test         # Vitest (data + backup logic)
 npm run build    # typecheck + production build with service worker
 ```
 
+### On your phone (same Wi-Fi as your computer)
+
+```sh
+npm run phone    # prints a "Network:" URL such as http://192.168.1.23:5173
+```
+
+Open that Network URL in the phone's browser. Over plain http the app works,
+but it can't be installed to the home screen or work offline, and the browser
+won't promise to keep its storage. Your data lives on the phone, not the computer.
+For the full app, deploy it to an https host (spec step 7).
+
 ## Status (spec §8 build order)
 
 - [x] **Step 1** — PWA scaffold, Dexie schema, backup export/import, backup reminder, persistent storage request

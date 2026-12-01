@@ -1,11 +1,12 @@
 import { db, type LegoSet, type SetPart } from './schema'
+import { newId } from './id'
 import { diff, logActivity } from './activity'
 
 export type NewSet = Omit<LegoSet, 'id' | 'createdAt' | 'updatedAt'>
 
 export async function addSet(input: NewSet, parts: Omit<SetPart, 'id' | 'setId'>[] = []): Promise<string> {
   const now = Date.now()
-  const set: LegoSet = { ...input, id: crypto.randomUUID(), createdAt: now, updatedAt: now }
+  const set: LegoSet = { ...input, id: newId(), createdAt: now, updatedAt: now }
   await db.transaction('rw', db.sets, db.setParts, db.activity, async () => {
     await db.sets.add(set)
     if (parts.length) await db.setParts.bulkAdd(parts.map((p) => ({ ...p, setId: set.id })))
