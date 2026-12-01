@@ -124,26 +124,28 @@ const s1=`<div class="scr">
 </div>${tabs('sets')}`;
 
 // ---------- 2. Set detail ----------
-const rows=[
- [brick(C.red,2,4),'Brick 2 × 4','3001',3,4],
- [brick(C.red,1,2),'Brick 1 × 2','3004',6,6],
- [slope(C.red),'Slope 45° 2 × 2','3039',1,4],
- [tile(C.red),'Tile 1 × 2','3069b',0,2],
+const shapes=[
+ [brick(C.red,2,4),'Brick 2 × 4','3001',[[C.red,'Red',3,4],[C.white,'White',8,8],[C.yellow,'Yellow',0,2]]],
+ [brick(C.white,1,2),'Brick 1 × 2','3004',[[C.white,'White',2,5],[C.red,'Red',6,6]]],
 ];
+const crow=([c,name,f,t])=>`<div class="row ${f===t?'done-row':''}" style="padding:6px 0 0;border-top:1px solid var(--line);margin-top:6px">
+   <span class="sw" style="width:22px;height:22px;border-radius:6px;background:${c}"></span>
+   <span class="sm" style="flex:1">${name}</span>
+   ${f===t?`<span class="sm mut">${f}/${t}</span><div class="check">✓</div>`:`<div class="step"><span>−</span><b>${f}/${t}</b><span>+</span></div>`}
+ </div>`;
 const s2=`<div class="scr">
- <div class="hero"><div class="back">‹</div>${scene([C.white,C.red,C.yellow],120)}</div>
- <div class="row between"><div><div class="b" style="font-size:20px">Harbour Lighthouse</div><div class="sm mut">10342-1 · Shared · 2023</div></div></div>
+ <div class="hero" style="height:116px"><div class="back">‹</div>${scene([C.white,C.red,C.yellow],96)}</div>
+ <div class="b" style="font-size:20px">Harbour Lighthouse</div><div class="sm mut">10342-1 · Shared · 2023</div>
  <div class="row" style="gap:6px;margin:8px 0">${status('Building')}<span class="chip">In progress · Table</span><span class="chip">✎ Edit</span></div>
  <div class="bar"><i style="width:79%"></i></div>
  <div class="row between xs mut" style="margin:4px 0 10px"><span>412 of 520 pieces · 79%</span><span>108 to go</span></div>
  <div class="seg"><div class="on">Parts</div><div>History</div></div>
- <div class="row between" style="margin:12px 0 6px"><span class="row sm b" style="gap:6px"><span class="sw" style="background:${C.red}"></span>Red</span><span class="xs mut">10 of 16 found</span></div>
- <div class="stack">${rows.map(([img,n,num,f,t])=>`<div class="card row ${f===t?'done-row':''}" style="padding:8px 10px">
-   <div class="part">${img}</div>
-   <div style="flex:1"><div class="sm b">${n}</div><div class="xs mut">${num}</div></div>
-   ${f===t?`<div class="check">✓</div>`:`<div class="step"><span>−</span><b>${f}/${t}</b><span>+</span></div>`}
+ <div class="row between" style="margin:10px 0 6px"><span class="b">Bricks <span class="xs mut" style="font-weight:500">· 19 of 25 found</span></span><span class="chip">Group: Shape ▾</span></div>
+ <div class="stack">${shapes.map(([img,n,num,cols])=>`<div class="card" style="padding:8px 10px">
+   <div class="row"><div class="part">${img}</div><div style="flex:1"><div class="sm b">${n}</div><div class="xs mut">${num} · ${cols.length} colours</div></div></div>
+   ${cols.map(crow).join('')}
  </div>`).join('')}</div>
- <div class="row between" style="margin:14px 0 6px"><span class="row sm b" style="gap:6px"><span class="sw" style="background:${C.white}"></span>White</span><span class="xs mut">88 of 104 found</span></div>
+ <div class="row between" style="margin:14px 0 6px"><span class="b">Slopes <span class="xs mut" style="font-weight:500">· 6 of 12 found</span></span></div>
 </div>
 <div class="toast"><span>+1 Brick 2 × 4, Red → 3/4</span><b>UNDO</b></div>${tabs('sets')}`;
 
@@ -211,7 +213,7 @@ const s5=`<div class="scr">
 
 const screens=[
  [s1,'Collection','Picture, status, location and progress at a glance; filter chips and search'],
- [s2,'Set checklist','Grouped by color; tap + / − with an undo toast after every change'],
+ [s2,'Set checklist','Grouped by shape (Bricks, Slopes, Tiles…), then colour; tap + / − with an undo toast'],
  [s3,'Find Piece','Type a part number; sets that still need it come first, one tap to mark found'],
  [s4,'Missing pieces','Select pieces, mark them ordered; export CSV or BrickLink wanted list'],
  [s5,'Locations & history','Counts by location, overall progress, and a feed of every change'],

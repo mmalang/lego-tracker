@@ -45,13 +45,13 @@ The sorting and rebuilding project is expected to take **6–8 months**, so the 
 - Sort by recently updated, name or % complete.
 
 **F3. Set detail & part checklist**
-- Inventory grouped by color, then by part, with part images.
+- Inventory grouped by part category (Bricks, Plates, Slopes, Tiles…), then by part shape, then color, with part images. *(Changed from color-first: the owner sorts loose pieces by shape. A toggle can switch to color-first.)*
 - Tap a part to mark +1 found. Long-press or use a stepper to set the exact count.
 - "Mark all found" for when a set turns out to be complete.
 - Spare parts are hidden by default.
 
 **F4. "Where does this piece go?" lookup (core feature)**
-- Search by part number, by part name keyword ("2x4 brick"), or browse visually by color, then category.
+- Search by part number, by part name keyword ("2x4 brick"), or browse visually by category (shape), then color.
 - Results list **only sets in the user's collection** that use that part/color, showing for each: set name, quantity needed, quantity already found, and whether it's still needed.
 - Sort so sets that **still need** the piece come first.
 - From a result, one tap marks the piece as found in that set.
