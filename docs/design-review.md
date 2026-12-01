@@ -65,3 +65,38 @@ Spec changes this implies:
 1. Agree A, then switch storage to Dexie Cloud (before more data code is written on top).
 2. Step 2 (Rebrickable) includes B1, B2, B3, B9 data from the start: BrickLink ids, minifig parts, alternate parts, part categories.
 3. Steps 3–6 as planned, folding in B4–B8, B10–B13.
+
+## D. How each gap is closed
+
+| # | Gap | Fix | Build step |
+|---|---|---|---|
+| A | Manual backups | Dexie Cloud sync + email sign-in; string ids on all tables; JSON export kept in More | 1b (new) |
+| 1 | BrickLink numbers differ | Cache Rebrickable's colour list (~270 colours, with BrickLink colour ids) once. Store BrickLink part id + colour id on every inventory line when a set is added. Export flags lines with no BrickLink match instead of guessing. Final check: one real upload to BrickLink by the owner | 2, 5 |
+| 2 | Minifig parts missing | Fetch each set's minifigs and their parts; show them as a **Minifigures** group on the checklist | 2 |
+| 3 | Several numbers for one piece | Fetch part details in bulk (moulds, alternates, prints) in the background after adding a set; give each part a "family" key; Find Piece matches the whole family and says "also matches 3069 (older mould)" | 2, 4 |
+| 4 | Part numbers unknown at the table | Find Piece opens on a **shape grid** (only categories that appear in your sets) → part pictures → colour. Search box stays on top. "Recently used" row. Photo identification stays a later add-on | 4 |
+| 5 | Which set gets the piece | Order results: Building / on the table → Sorting → others; ties go to the set closest to done. "+1" on the top result; any other set is one tap away. Optional "focus set" pin | 4 |
+| 6 | History floods | Taps on the same part in the same set within 2 minutes update one entry ("+5 Brick 2 × 4 Red"); bulk actions write one entry | 1b |
+| 7 | Missing ↔ found not linked | Shortfall is always computed (needed − found). Order lines carry a quantity, so one shortfall can be split across orders. **Installed** adds to found automatically. Finding a piece that's on order shows "1 already on order — cancel that line?" | 5 |
+| 8 | Pieces in none of your sets | "Not in any of your sets" result with a one-tap **Extras** count; next lookup says "you have 3 in Extras" | 4 |
+| 9 | Set number ambiguity | Look up all versions of the number; show a pick list with pictures when there's more than one | 2 |
+| 10 | Status drifts | Suggest, don't force: "All pieces found — mark Complete?" toast; never change status silently | 3 |
+| 11 | Stickers | Hidden by default like spares, with an "Include stickers" toggle | 3 |
+| 12 | Adding many sets | Paste a list of set numbers; requests queued at 1/second with back-off; progress bar; resumes if the app is closed | 2 |
+| 13 | Permanent delete | Soft delete; **Recently deleted** in More for 30 days | 1b |
+| 14 | Browser access to Rebrickable | First task of step 2. If blocked, a tiny free Netlify Function forwards the request | 2 |
+| 15 | Undo with sync | Undo applies the opposite change (−1) | 1b |
+| 16 | Images offline | Images cached as viewed; "Download images for offline" per set | 3 |
+| 17 | API key on every device | Stored in your synced settings: enter once | 1b |
+
+### Revised build order
+1. ~~Scaffold, schema, backup~~ (done)
+1b. Dexie Cloud + sign-in, string ids, soft delete, merged history, undo
+2. Rebrickable: access check, colours + categories, set lookup with pick list, parts + minifigs, BrickLink ids, part families, request queue, bulk add
+3. Collection + shape-grouped checklist, sticker toggle, status suggestions, offline images
+4. Find Piece: shape grid, part families, allocation order, Extras
+5. Missing + orders: split quantities, reconciliation, CSV + BrickLink XML
+6. Locations, history views, settings
+7. Tests, polish, deploy
+
+Review pauses: after 1b, 4 and 7.
