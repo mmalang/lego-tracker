@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rebuild Tracker — planned screens</title>
+<style>
+:root{--red:#dc2626;--ink:#18181b;--mut:#71717a;--line:#e4e4e7;--bg:#fafafa;--card:#fff;--soft:#f4f4f5;--ok:#15803d;--amber:#b45309}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#e4e4e7;font:15px/1.4 -apple-system,"Inter","Segoe UI",system-ui,sans-serif;color:var(--ink)}
+.sheet{display:flex;flex-wrap:wrap;gap:36px;padding:36px;justify-content:center}
+figure{margin:0;text-align:center}
+figcaption{font-weight:700;font-size:20px;margin-top:14px}
+figcaption small{display:block;font-weight:500;font-size:14px;color:var(--mut);max-width:375px;margin:4px auto 0}
+.phone{width:375px;height:812px;background:var(--bg);border-radius:40px;overflow:hidden;position:relative;box-shadow:0 10px 40px #0003;text-align:left;display:flex;flex-direction:column}
+.scr{flex:1;overflow:hidden;padding:52px 16px 90px}
+h1{font-size:26px;margin:0 0 12px}
+h2{font-size:15px;margin:18px 0 8px;color:var(--mut);font-weight:600}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.card{background:var(--card);border-radius:16px;box-shadow:0 1px 2px #0000000d;outline:1px solid var(--line);padding:12px}
+.stack>*+*{margin-top:10px}
+.btn{min-height:44px;border:0;border-radius:12px;padding:0 14px;font:600 15px inherit;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.pri{background:var(--red);color:#fff}.sec{background:var(--soft);color:var(--ink)}
+.chip{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--soft);white-space:nowrap;font-weight:500}
+.chip.on{background:var(--ink);color:#fff}
+.st-b{background:#dbeafe;color:#1e40af}.st-s{background:#fef3c7;color:#92400e}.st-c{background:#dcfce7;color:#166534}.st-m{background:#ffedd5;color:#9a3412}.st-n{background:var(--soft);color:var(--mut)}
+.bar{height:8px;border-radius:9px;background:var(--soft);overflow:hidden}.bar>i{display:block;height:100%;background:var(--red);border-radius:9px}
+.bar.done>i{background:var(--ok)}
+.mut{color:var(--mut)}.sm{font-size:13px}.xs{font-size:12px}.b{font-weight:700}
+.search{height:48px;border-radius:14px;border:2px solid var(--ink);background:#fff;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:17px}
+.search.idle{border:1px solid #d4d4d8;font-size:15px;color:var(--mut)}
+.caret{width:2px;height:22px;background:var(--red);margin-left:-6px}
+.scroll{display:flex;gap:6px;overflow:hidden}
+.tabs{position:absolute;inset:auto 0 0 0;height:82px;background:#fffffff2;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:18px}
+.tabs div{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:var(--mut);gap:3px;font-weight:500}
+.tabs div.on{color:var(--red)}
+.tabs svg{width:24px;height:24px}
+.thumb{width:64px;height:64px;border-radius:12px;background:var(--soft);flex:none;display:grid;place-items:center}
+.part{width:48px;height:48px;border-radius:10px;background:#fff;outline:1px solid var(--line);flex:none;display:grid;place-items:center}
+.sw{width:14px;height:14px;border-radius:4px;flex:none;outline:1px solid #0002}
+.step{display:flex;align-items:center;background:var(--soft);border-radius:12px;height:44px}
+.step span{width:40px;text-align:center;font-size:22px;font-weight:600;color:var(--mut)}
+.step b{min-width:44px;text-align:center;font-size:16px}
+.done-row{opacity:.5}
+.check{width:26px;height:26px;border-radius:99px;background:var(--ok);color:#fff;display:grid;place-items:center;font-size:15px;font-weight:700;flex:none}
+.toast{position:absolute;left:12px;right:12px;bottom:94px;background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;font-size:14px;box-shadow:0 8px 24px #0004}
+.toast b{color:#fca5a5}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:12px;padding:3px}
+.seg div{text-align:center;padding:8px;border-radius:10px;font-weight:600;font-size:14px;color:var(--mut)}
+.seg .on{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0002}
+.cb{width:24px;height:24px;border-radius:7px;border:2px solid #a1a1aa;flex:none}
+.cb.on{background:var(--red);border-color:var(--red);position:relative}
+.cb.on::after{content:"✓";color:#fff;position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:800}
+.action{position:absolute;left:0;right:0;bottom:82px;background:#fff;border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;align-items:center}
+.big-num{font-size:28px;font-weight:800;line-height:1}
+.stat{flex:1;text-align:center;padding:12px 4px}
+.tl{border-left:2px solid var(--line);margin-left:6px;padding-left:14px}
+.tl>div{position:relative;padding-bottom:12px}
+.tl>div::before{content:"";position:absolute;left:-21px;top:4px;width:12px;height:12px;border-radius:99px;background:#fff;border:2px solid var(--red)}
+.hero{height:150px;margin:-52px -16px 12px;background:linear-gradient(#fde68a,#fef3c7);display:grid;place-items:center;position:relative}
+.back{position:absolute;left:14px;top:48px;width:36px;height:36px;border-radius:99px;background:#fffd;display:grid;place-items:center;font-size:20px;font-weight:700}
+.note{font-size:12px;color:var(--mut);text-align:center;padding:0 36px 36px}
+</style>
+</head>
+<body>
+<div class="sheet" id="sheet"></div>
+<p class="note">Design mockups with made-up sample sets — not the working app. Part numbers shown are generic brick part numbers.</p>
+<script>
+{
+// ---------- drawing helpers ----------
+const C = { red:'#C91A09', blue:'#0055BF', yellow:'#F2CD37', gray:'#A0A5A9', dgray:'#6C6E68', white:'#F4F4F4', black:'#1B2A34', green:'#237841', tan:'#E4CD9E', orange:'#FE8A18' };
+const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16);const c=[n>>16,(n>>8)&255,n&255].map(v=>Math.round(Math.min(255,Math.max(0,v*f))));return `rgb(${c})`};
+// Isometric-ish brick: w studs wide, plate if flat
+function brick(col,w=2,d=4,flat=false,size=40){
+  const s=7,h=flat?4:11,ox=4,oy=4;
+  const W=w*s+d*s*0.6+ox*2, H=d*s*0.35+h+ox*2+6;
+  let studs='';
+  for(let i=0;i<w;i++)for(let j=0;j<d;j++){const x=ox+i*s+j*s*0.6+s/2,y=oy+(d-1-j)*s*0.35+3;studs+=`<ellipse cx="${x}" cy="${y+2}" rx="${s*0.32}" ry="${s*0.16}" fill="${shade(col,0.7)}"/><rect x="${x-s*0.32}" y="${y}" width="${s*0.64}" height="2" fill="${shade(col,1.05)}"/><ellipse cx="${x}" cy="${y}" rx="${s*0.32}" ry="${s*0.16}" fill="${shade(col,1.18)}"/>`}
+  const top=oy+3, tx=ox, depth=d*s*0.35, run=d*s*0.6;
+  const topP=`${tx},${top+depth} ${tx+run},${top} ${tx+run+w*s},${top} ${tx+w*s},${top+depth}`;
+  const front=`<rect x="${tx}" y="${top+depth}" width="${w*s}" height="${h}" fill="${col}"/>`;
+  const side=`<polygon points="${tx+w*s},${top+depth} ${tx+w*s+run},${top} ${tx+w*s+run},${top+h} ${tx+w*s},${top+depth+h}" fill="${shade(col,0.75)}"/>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${W} ${H+4}"><polygon points="${topP}" fill="${shade(col,1.1)}"/>${front}${side}${studs}</svg>`;
+}
+function slope(col,size=40){return `<svg width="${size}" height="${size}" viewBox="0 0 40 40"><polygon points="6,30 6,14 20,14 34,26 34,30" fill="${col}"/><polygon points="6,14 12,9 26,9 20,14" fill="${shade(col,1.15)}"/><polygon points="20,14 26,9 38,21 34,26" fill="${shade(col,0.85)}"/><polygon points="34,26 38,21 38,25 34,30" fill="${shade(col,0.7)}"/><ellipse cx="11" cy="11.5" rx="2.4" ry="1.2" fill="${shade(col,1.25)}"/></svg>`}
+function tile(col,size=40){return brick(col,1,2,true,size)}
+// Little scene for a set thumbnail
+function scene(cols,size=56){
+  const [a,b,c]=cols;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64"><rect x="6" y="46" width="52" height="8" rx="2" fill="${shade(C.green,1)}"/><rect x="12" y="30" width="24" height="16" fill="${a}"/><rect x="36" y="30" width="16" height="16" fill="${shade(a,0.8)}"/><polygon points="9,30 24,16 39,30" fill="${b}"/><polygon points="39,30 24,16 40,16 55,30" fill="${shade(b,0.8)}"/><rect x="18" y="35" width="7" height="7" fill="${c}"/><rect x="40" y="36" width="7" height="10" fill="${shade(c,0.7)}"/></svg>`}
+
+const icon={
+ sets:'M4 7h16v12H4zM7 4h3v3H7zm7 0h3v3h-3z',
+ find:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4.35-4.35',
+ missing:'M12 8v5m0 3h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+ more:'M5 12h.01M12 12h.01M19 12h.01'};
+const tabs=on=>`<nav class="tabs">${[['sets','Sets'],['find','Find Piece'],['missing','Missing'],['more','More']].map(([k,l])=>`<div class="${k===on?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${icon[k]}"/></svg>${l}</div>`).join('')}</nav>`;
+const stCls={'Building':'st-b','Sorting':'st-s','Complete':'st-c','Complete (missing pieces)':'st-m','Not started':'st-n'};
+const status=s=>`<span class="chip ${stCls[s]}">${s}</span>`;
+const pct=(f,n)=>Math.round(f/n*100);
+
+// ---------- 1. Collection ----------
+const sets=[
+ ['Harbour Lighthouse','10342-1',[C.white,C.red,C.yellow],'Building','In progress · Table',412,520],
+ ['Ocean Liner','10294-1',[C.black,C.red,C.white],'Complete (missing pieces)','Display · Living room',1081,1090],
+ ['Castle Gatehouse','31120-1',[C.gray,C.dgray,C.tan],'Sorting','Storage · Bin 3',96,310],
+ ['Treehouse','21318-1',[C.tan,C.green,C.orange],'Complete','Display · Bedroom',642,642],
+ ['Fire Station','60320-1',[C.red,C.dgray,C.white],'Not started','Storage · Bin 7',0,540],
+];
+const s1=`<div class="scr">
+ <div class="row between"><h1>Sets</h1><button class="btn pri">+ Add</button></div>
+ <div class="search idle">⌕&nbsp; Search name or number</div>
+ <div class="scroll" style="margin:10px 0 4px"><span class="chip on">All 44</span><span class="chip">Building</span><span class="chip">Sorting</span><span class="chip">Display</span><span class="chip">Storage</span><span class="chip">Son</span></div>
+ <div class="row between xs mut" style="margin:6px 2px 8px"><span>Sorted by recently updated</span><span>☰ Filters</span></div>
+ <div class="stack">${sets.map(([n,num,cols,st,loc,f,t])=>`<div class="card row" style="align-items:flex-start">
+   <div class="thumb">${scene(cols)}</div>
+   <div style="flex:1">
+     <div class="row between"><span class="b">${n}</span><span class="xs mut">${num}</span></div>
+     <div class="row" style="gap:6px;margin:5px 0 7px;flex-wrap:wrap">${status(st)}<span class="chip">${loc}</span></div>
+     <div class="bar ${f===t?'done':''}"><i style="width:${pct(f,t)}%"></i></div>
+     <div class="xs mut" style="margin-top:4px">${f.toLocaleString()} of ${t.toLocaleString()} pieces · ${pct(f,t)}%</div>
+   </div></div>`).join('')}</div>
+</div>${tabs('sets')}`;
+
+// ---------- 2. Set detail ----------
+const rows=[
+ [brick(C.red,2,4),'Brick 2 × 4','3001',3,4],
+ [brick(C.red,1,2),'Brick 1 × 2','3004',6,6],
+ [slope(C.red),'Slope 45° 2 × 2','3039',1,4],
+ [tile(C.red),'Tile 1 × 2','3069b',0,2],
+];
+const s2=`<div class="scr">
+ <div class="hero"><div class="back">‹</div>${scene([C.white,C.red,C.yellow],120)}</div>
+ <div class="row between"><div><div class="b" style="font-size:20px">Harbour Lighthouse</div><div class="sm mut">10342-1 · Shared · 2023</div></div></div>
+ <div class="row" style="gap:6px;margin:8px 0">${status('Building')}<span class="chip">In progress · Table</span><span class="chip">✎ Edit</span></div>
+ <div class="bar"><i style="width:79%"></i></div>
+ <div class="row between xs mut" style="margin:4px 0 10px"><span>412 of 520 pieces · 79%</span><span>108 to go</span></div>
+ <div class="seg"><div class="on">Parts</div><div>History</div></div>
+ <div class="row between" style="margin:12px 0 6px"><span class="row sm b" style="gap:6px"><span class="sw" style="background:${C.red}"></span>Red</span><span class="xs mut">10 of 16 found</span></div>
+ <div class="stack">${rows.map(([img,n,num,f,t])=>`<div class="card row ${f===t?'done-row':''}" style="padding:8px 10px">
+   <div class="part">${img}</div>
+   <div style="flex:1"><div class="sm b">${n}</div><div class="xs mut">${num}</div></div>
+   ${f===t?`<div class="check">✓</div>`:`<div class="step"><span>−</span><b>${f}/${t}</b><span>+</span></div>`}
+ </div>`).join('')}</div>
+ <div class="row between" style="margin:14px 0 6px"><span class="row sm b" style="gap:6px"><span class="sw" style="background:${C.white}"></span>White</span><span class="xs mut">88 of 104 found</span></div>
+</div>
+<div class="toast"><span>+1 Brick 2 × 4, Red → 3/4</span><b>UNDO</b></div>${tabs('sets')}`;
+
+// ---------- 3. Find Piece ----------
+const s3=`<div class="scr">
+ <h1>Find Piece</h1>
+ <div class="search">⌕ 3001<span class="caret"></span></div>
+ <div class="card row" style="margin-top:12px">
+   <div class="part" style="width:64px;height:64px">${brick(C.red,2,4,false,56)}</div>
+   <div style="flex:1"><div class="b">Brick 2 × 4</div><div class="xs mut">3001 · in 9 of your sets</div>
+   <div class="row" style="gap:6px;margin-top:8px">${[C.red,C.blue,C.yellow,C.white,C.black,C.gray].map((c,i)=>`<span class="sw" style="width:26px;height:26px;border-radius:8px;background:${c};${i===0?'outline:3px solid var(--ink);outline-offset:2px':''}"></span>`).join('')}</div></div>
+ </div>
+ <h2>Still needed · 2 sets</h2>
+ <div class="stack">
+  ${[['Harbour Lighthouse','Building',3,4],['Fire Station','Not started',0,6]].map(([n,st,f,t])=>`<div class="card">
+   <div class="row between"><span class="b">${n}</span>${status(st)}</div>
+   <div class="row between" style="margin-top:8px"><span class="sm">Found <b>${f}</b> of ${t} · <b style="color:var(--red)">${t-f} needed</b></span><button class="btn pri" style="min-width:110px">+1 Found</button></div>
+  </div>`).join('')}
+ </div>
+ <h2>Already complete · 3 sets</h2>
+ <div class="card row between done-row"><span class="sm"><b>Ocean Liner</b> · 8 of 8</span><div class="check">✓</div></div>
+ <div class="card row between done-row" style="margin-top:8px"><span class="sm"><b>Treehouse</b> · 2 of 2</span><div class="check">✓</div></div>
+</div>${tabs('find')}`;
+
+// ---------- 4. Missing ----------
+const miss=[
+ [slope(C.red),'Slope 45° 2 × 2','Red',3,'Harbour Lighthouse','Needed',true],
+ [tile(C.red),'Tile 1 × 2','Red',2,'Harbour Lighthouse','Needed',true],
+ [brick(C.white,1,2),'Brick 1 × 2','White',1,'Ocean Liner','Needed',true],
+ [brick(C.dgray,1,4),'Brick 1 × 4','Dark Bluish Gray',4,'Castle Gatehouse','Ordered',false],
+ [tile(C.black),'Tile 1 × 2','Black',1,'Ocean Liner','Received',false],
+];
+const ms={Needed:'st-m',Ordered:'st-b',Received:'st-c'};
+const s4=`<div class="scr">
+ <div class="row between"><h1>Missing</h1><button class="btn sec" style="min-height:36px">⇩ Export</button></div>
+ <div class="card row" style="padding:0">
+  ${[['23','Needed','var(--amber)'],['8','Ordered','#1e40af'],['3','Received','var(--ok)']].map(([n,l,c])=>`<div class="stat"><div class="big-num" style="color:${c}">${n}</div><div class="xs mut">${l}</div></div>`).join('<div style="width:1px;align-self:stretch;background:var(--line)"></div>')}
+ </div>
+ <div class="seg" style="margin:12px 0"><div>By set</div><div class="on">By part</div></div>
+ <div class="stack">${miss.map(([img,n,col,q,set,st,sel])=>`<div class="card row" style="padding:8px 10px">
+   <div class="cb ${sel?'on':''}"></div>
+   <div class="part">${img}</div>
+   <div style="flex:1"><div class="sm b">${q} × ${n}</div><div class="xs mut">${col} · ${set}</div></div>
+   <span class="chip ${ms[st]}">${st}</span>
+ </div>`).join('')}</div>
+</div>
+<div class="action"><span class="sm b" style="flex:1">3 selected</span><button class="btn sec">Clear</button><button class="btn pri">Mark ordered…</button></div>${tabs('missing')}`;
+
+// ---------- 5. Locations + history ----------
+const s5=`<div class="scr">
+ <h1>Where things are</h1>
+ <div class="row" style="gap:8px">
+  ${[['12','On display','🏠'],['30','In storage',''],['2','On the table','']].map(([n,l])=>`<div class="card stat"><div class="big-num">${n}</div><div class="xs mut" style="margin-top:4px">${l}</div><div class="xs" style="color:var(--red);margin-top:6px;font-weight:600">View ›</div></div>`).join('')}
+ </div>
+ <div class="card" style="margin-top:12px">
+  <div class="row between"><span class="b">Overall</span><span class="sm mut">71% rebuilt</span></div>
+  <div class="bar" style="margin:8px 0 6px"><i style="width:71%"></i></div>
+  <div class="xs mut">31 sets complete · 4 complete this month · 34 pieces missing</div>
+ </div>
+ <h2>Recent activity</h2>
+ <div class="tl">
+  ${[['2 min ago','+1 Brick 2 × 4 Red','Harbour Lighthouse · 3/4'],['1 hr ago','Status → Building','Harbour Lighthouse'],['Yesterday','Moved to Display · Living room','Ocean Liner'],['Yesterday','Marked 4 pieces Ordered','BrickLink · order 2291'],['3 days ago','Backup exported','44 sets, 1,208 history entries']].map(([t,a,b])=>`<div><div class="xs mut">${t}</div><div class="sm b">${a}</div><div class="xs mut">${b}</div></div>`).join('')}
+ </div>
+</div>${tabs('more')}`;
+
+const screens=[
+ [s1,'Collection','Picture, status, location and progress at a glance; filter chips and search'],
+ [s2,'Set checklist','Grouped by color; tap + / − with an undo toast after every change'],
+ [s3,'Find Piece','Type a part number; sets that still need it come first, one tap to mark found'],
+ [s4,'Missing pieces','Select pieces, mark them ordered; export CSV or BrickLink wanted list'],
+ [s5,'Locations & history','Counts by location, overall progress, and a feed of every change'],
+];
+document.getElementById('sheet').innerHTML=screens.map(([h,t,d])=>`<figure><div class="phone">${h}</div><figcaption>${t}<small>${d}</small></figcaption></figure>`).join('');
+}
+</script>
+</body>
+</html>
