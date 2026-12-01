@@ -1,0 +1,85 @@
+import { useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, DATA_TABLES } from '../db/schema'
+import { downloadBackup, importBackupText, parseBackup, BackupError } from '../db/backup'
+import { getAllSettings, setSetting } from '../db/meta'
+
+export function MoreScreen() {
+  const settings = useLiveQuery(() => getAllSettings())
+  const counts = useLiveQuery(async () => ({ sets: await db.sets.count(), history: await db.activity.count() }))
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  async function onExport() {
+    const b = await downloadBackup()
+    setMsg({ ok: true, text: `Backup saved: ${b.counts.sets} sets, ${b.counts.activity} history entries.` })
+  }
+
+  async function onImport(file: File) {
+    try {
+      const text = await file.text()
+      const parsed = parseBackup(text)
+      const ok = confirm(
+        `Restore backup from ${new Date(parsed.exportedAt).toLocaleString()}?\n\n` +
+          `It has ${parsed.tables.sets.length} sets. This REPLACES everything currently in the app.`,
+      )
+      if (!ok) return
+      await importBackupText(text)
+      setMsg({ ok: true, text: `Restored ${parsed.tables.sets.length} sets.` })
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof BackupError ? e.message : `Restore failed: ${String(e)}` })
+    } finally {
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  async function onClearAll() {
+    if (!confirm('Delete ALL sets, progress and history from this device?')) return
+    if (prompt('Type DELETE to confirm') !== 'DELETE') return
+    await db.transaction('rw', DATA_TABLES.map((t) => db.table(t)), async () => {
+      for (const t of DATA_TABLES) await db.table(t).clear()
+    })
+    setMsg({ ok: true, text: 'All data cleared.' })
+  }
+
+  if (!settings) return null
+  return (
+    <section className="space-y-4">
+      <h1 className="text-2xl font-bold">More</h1>
+
+      <div className="card space-y-3">
+        <h2 className="text-lg font-semibold">Backup</h2>
+        <p className="text-sm text-zinc-500">
+          {counts?.sets ?? 0} sets · {counts?.history ?? 0} history entries ·{' '}
+          {settings.lastBackupAt ? `last backup ${new Date(settings.lastBackupAt).toLocaleDateString()}` : 'never backed up'}
+        </p>
+        <button className="btn-primary w-full" onClick={onExport}>Export backup</button>
+        <button className="btn-secondary w-full" onClick={() => fileRef.current?.click()}>Restore from backup…</button>
+        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && onImport(e.target.files[0])} />
+        {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600'}`}>{msg.text}</p>}
+        <p className="text-xs text-zinc-500">
+          Storage: {settings.persistGranted ? 'persistent (protected from automatic clearing)' : 'not persistent — the browser may clear it; back up regularly'}
+        </p>
+      </div>
+
+      {/* keyed so the uncontrolled inputs refresh after a restore */}
+      <div key={settings.rebrickableApiKey + settings.ownerTags.join()} className="card space-y-3">
+        <h2 className="text-lg font-semibold">Settings</h2>
+        <label className="block text-sm">
+          Rebrickable API key
+          <input className="input mt-1" type="password" autoComplete="off" defaultValue={settings.rebrickableApiKey}
+            onBlur={(e) => setSetting('rebrickableApiKey', e.target.value.trim())} />
+        </label>
+        <label className="block text-sm">
+          Owner tags (comma-separated)
+          <input className="input mt-1" defaultValue={settings.ownerTags.join(', ')}
+            onBlur={(e) => setSetting('ownerTags', e.target.value.split(',').map((s) => s.trim()).filter(Boolean))} />
+        </label>
+      </div>
+
+      <div className="card">
+        <button className="btn-danger w-full" onClick={onClearAll}>Clear all data</button>
+      </div>
+    </section>
+  )
+}
