@@ -1,9 +1,10 @@
 import { db, DATA_TABLES, type DataTable } from './schema'
 import { logActivity } from './activity'
 import { setSetting } from './meta'
+import { newId } from './id'
 
 export const BACKUP_APP_ID = 'rebuild-tracker'
-export const BACKUP_SCHEMA_VERSION = 1
+export const BACKUP_SCHEMA_VERSION = 2
 
 export interface BackupFile {
   app: typeof BACKUP_APP_ID
@@ -19,6 +20,7 @@ export async function createBackup(): Promise<BackupFile> {
     const counts = {} as Record<DataTable, number>
     for (const t of DATA_TABLES) {
       tables[t] = await db.table(t).toArray()
+      if (t === 'meta') tables[t] = (tables[t] as { key: string }[]).filter((r) => !SECRET_META_KEYS.has(r.key))
       counts[t] = tables[t].length
     }
     return {
@@ -56,17 +58,57 @@ export async function markBackedUp(at = Date.now()): Promise<void> {
 
 export class BackupError extends Error {}
 
+/** Meta keys that must never travel in a backup file. */
+const SECRET_META_KEYS = new Set(['rebrickableApiKey'])
+
 /**
  * Upgrades an older backup to the current schema version, one step at a time.
- * Add a case per version bump: `case 1: data = v1ToV2(data)` (falls through).
+ * Add a case per version bump (cases fall through to the newest).
  */
 function migrate(file: BackupFile): BackupFile {
-  const data = file
+  let data = file
   switch (data.schemaVersion) {
-    case BACKUP_SCHEMA_VERSION:
+    case 1:
+      data = v1ToV2(data)
+    case 2:
       return data
     default:
       throw new BackupError(`Unsupported backup schema version ${data.schemaVersion}`)
+  }
+}
+
+/** v1 used auto-numbered ids and older table names, and could include the API key. */
+function v1ToV2(f: BackupFile): BackupFile {
+  const t = f.tables as unknown as Record<string, Record<string, unknown>[]>
+  const partIds = new Map<unknown, string>()
+  const parts = (t.setParts ?? []).map((p) => {
+    const id = newId()
+    partIds.set(p.id, id)
+    return {
+      ...p, id, isSticker: false, group: 'set', family: String(p.partNum), blPartId: null, blColorId: null,
+    }
+  })
+  const orderIds = new Map<unknown, string>()
+  const orders = (t.orders ?? []).map((o) => {
+    const id = newId()
+    orderIds.set(o.id, id)
+    const { missingPieceIds: _drop, ...rest } = o
+    return { ...rest, id }
+  })
+  const missing = (t.missingPieces ?? []).map((m) => ({
+    id: newId(), setPartId: partIds.get(m.setPartId) ?? '', setId: m.setId, qty: 1,
+    status: m.status, orderId: m.orderId == null ? null : orderIds.get(m.orderId) ?? null,
+    notes: m.notes ?? '', updatedAt: Date.now(),
+  }))
+  return {
+    ...f,
+    schemaVersion: 2,
+    tables: {
+      sets: (t.sets ?? []).map((s) => ({ deletedAt: null, ...s })),
+      parts, missing, orders, extras: [],
+      history: (t.activity ?? []).map((a) => ({ ...a, id: newId(), mergeKey: null, delta: null })),
+      meta: t.meta ?? [],
+    } as unknown as BackupFile['tables'],
   }
 }
 
@@ -83,10 +125,13 @@ export function parseBackup(text: string): BackupFile {
   if (f.schemaVersion > BACKUP_SCHEMA_VERSION)
     throw new BackupError('This backup was made by a newer version of the app. Update the app first.')
   if (!f.tables || typeof f.tables !== 'object') throw new BackupError('Backup has no data tables.')
+  const file = migrate(f as BackupFile)
   for (const t of DATA_TABLES) {
-    if (!Array.isArray(f.tables[t])) throw new BackupError(`Backup is missing the "${t}" table.`)
+    if (!Array.isArray(file.tables[t])) throw new BackupError(`Backup is missing the "${t}" table.`)
   }
-  return migrate(f as BackupFile)
+  // Never restore secrets from a file, even an old or hand-edited one.
+  file.tables.meta = (file.tables.meta as { key: string }[]).filter((r) => !SECRET_META_KEYS.has(r.key))
+  return file
 }
 
 /**

@@ -73,12 +73,12 @@ The sorting and rebuilding project is expected to take **6–8 months**, so the 
 
 **F8. Data safety**
 - All data is stored locally (IndexedDB) so the app works offline.
-- **Export / Import full backup** as one JSON file, versioned for schema migrations.
+- **Export / Import full backup** as one JSON file, versioned for schema migrations. Backups never contain the API key.
 - Show a reminder banner if no backup has been made in 14 days.
 - Ask for persistent storage (`navigator.storage.persist()`) so the browser is less likely to clear the data.
 
 **F9. Settings**
-- Field for the Rebrickable API key, stored locally.
+- Field for the Rebrickable API key, stored locally. The key is never in the code or the repository, never in backup files, and never in the history log (see §10).
 - Owner tags (default: Mom, Son, Shared).
 - Backup/restore and "clear all data" (with confirmation).
 
@@ -130,18 +130,32 @@ Keep a compound index on SetPart `[partNum+colorId]` and on `partNum` so the loo
 8. A backup exported on one phone can be imported into a fresh browser and everything is restored, including history.
 
 ## 8. Build order for Claude Code
-1. Scaffold the PWA, data schema (Dexie) and backup export/import (**first, so no data is ever at risk**).
-2. Rebrickable client + Add Set (F1).
-3. Collection view + set detail checklist (F2, F3).
-4. Find Piece lookup (F4).
-5. Missing pieces + orders + exports (F5).
+*(Revised after the design review — see `docs/design-review.md`.)*
+1. ✅ Scaffold the PWA, data schema (Dexie) and backup export/import.
+1b. Data foundations: string ids (ready for sync later), soft delete + Recently deleted, merged history entries, undo, Extras table, API key kept out of backups.
+2. Rebrickable client + Add Set (F1): access check, colours + categories, set lookup with version pick list, parts + minifigs, BrickLink ids, part families, request queue, **bulk add**.
+3. Collection view + shape-grouped checklist (F2, F3), sticker toggle, status suggestions, offline images.
+4. Find Piece (F4): shape grid, part families, allocation order, Extras.
+5. Missing pieces + orders + exports (F5): split quantities, reconciliation, CSV + BrickLink XML.
 6. Location, history and settings (F6, F7, F9).
 7. Tests, polish and deploy.
+8. Cloud sync (Dexie Cloud) + email sign-in.
 
-Pause for review after steps 1, 4 and 7.
+Pause for review after steps 1b, 4 and 7.
 
-## 9. Open questions
+## 9. Open questions (answered)
 - Should the son's and the parent's sets be tracked separately (owner tag), or as one shared collection?
 - Roughly how many sets? (This affects whether a first-time bulk import is worth adding to the MVP.)
 - Preferred host: GitHub Pages, Netlify or Vercel?
 - Is it okay to sign up for a free Rebrickable account for the API key?
+
+## 10. Decisions (after design review)
+- **Storage:** local-first with JSON export/import for now. Cloud sync (Dexie Cloud + email sign-in) is added as the last step; the schema is made sync-ready from step 1b so no data migration is needed later.
+- **API key protection:** the Rebrickable key is entered in the app and stored only on the device, in a local-only record. It is never written to the source code, the repository, `.env` files that get bundled, backup files or the history log. The settings field is masked and has a "Remove key" button. Automated tests check backups and history never contain it. (When cloud sync arrives, decide whether the key syncs or stays per device.)
+- **Owner tags:** per-set tags (Mom / Son / Shared), one shared collection.
+- **Collection size:** about 50–60 sets → bulk add by pasting set numbers moves into the MVP.
+- **Piece allocation order (F4):** Building / on the table → Sorting → others; ties go to the set closest to complete. The user can always pick a different set.
+- **Status:** the app only *suggests* status changes ("All pieces found — mark Complete?"); it never changes status on its own.
+- **Extras:** pieces that belong to none of the owner's sets can be counted into an Extras bin; Find Piece reports Extras counts.
+- **Checklist grouping:** by shape (part category → part → colour), with a toggle to colour-first.
+- **BrickLink:** no BrickLink API; the wanted list is exported as XML and uploaded on BrickLink's website.

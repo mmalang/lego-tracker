@@ -25,16 +25,24 @@ For the full app, deploy it to an https host (spec step 7).
 ## Status (spec §8 build order)
 
 - [x] **Step 1** — PWA scaffold, Dexie schema, backup export/import, backup reminder, persistent storage request
-- [ ] Step 2 — Rebrickable client + Add Set (F1)
+- [x] **Step 1b** — sync-ready ids, device-only API key, soft delete + Recently deleted, merged history, undo-ready counts, Extras
+- [ ] Step 2 — Rebrickable client + Add Set (F1), bulk add
 - [ ] Step 3 — Collection view + set checklist (F2, F3)
 - [ ] Step 4 — Find Piece lookup (F4)
 - [ ] Step 5 — Missing pieces, orders, CSV / BrickLink XML (F5)
 - [ ] Step 6 — Location, history, settings (F6, F7, F9)
 - [ ] Step 7 — Tests, polish, deploy
+- [ ] Step 8 — Cloud sync (Dexie Cloud) + sign-in
 
 ## Layout
 
 - `src/db/schema.ts` — Dexie tables and indexes (`setParts` has `[partNum+colorId]` and `partNum` for F4)
 - `src/db/backup.ts` — versioned JSON backup; restore is a single transaction (all-or-nothing)
 - `src/db/activity.ts` — ActivityLog writer; every mutation goes through a repo function that logs
-- `src/db/sets.ts` — set create/update/delete + progress calculation
+- `src/db/sets.ts` — set create/update/soft-delete, found counts (with undo) + progress
+- `src/db/secrets.ts` — device-only Rebrickable API key (never in code, backups, history or sync)
+- `src/db/extras.ts` — loose pieces that belong to no set
+
+## API key
+Enter it in the app under **More → Rebrickable API key**. Never put it in the code or a `.env` file:
+anything Vite bundles is readable by anyone who opens the site.

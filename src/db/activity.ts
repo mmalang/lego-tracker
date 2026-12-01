@@ -1,22 +1,77 @@
 import { db, type ActivityLog, type EntityType } from './schema'
+import { newId } from './id'
 
-/** Must be called inside a transaction that includes db.activity when part of a larger write. */
+/** Changes with the same merge key within this window become one history entry. */
+export const MERGE_WINDOW_MS = 2 * 60 * 1000
+
+/** Call inside a transaction that includes db.history when part of a larger write. */
 export async function logActivity(
   entityType: EntityType,
-  entityId: string | number,
+  entityId: string,
   action: string,
   opts: { setId?: string | null; before?: unknown; after?: unknown } = {},
 ): Promise<void> {
-  const entry: ActivityLog = {
+  await db.history.add({
+    id: newId(),
     timestamp: Date.now(),
     entityType,
-    entityId: String(entityId),
+    entityId,
     setId: opts.setId ?? null,
     action,
     before: summarise(opts.before),
     after: summarise(opts.after),
+    mergeKey: null,
+    delta: null,
+  })
+}
+
+/**
+ * Logs a count change, merging it into the previous entry for the same key if
+ * that entry is recent. Tapping +1 five times gives one "+5" entry; tapping +1
+ * then undo cancels out and removes the entry.
+ */
+export async function logCountChange(
+  mergeKey: string,
+  entityType: EntityType,
+  entityId: string,
+  setId: string | null,
+  label: string, // e.g. "Brick 2 × 4, Red"
+  delta: number,
+  after: number,
+  now = Date.now(),
+): Promise<void> {
+  const prev = await db.history.where('mergeKey').equals(mergeKey).reverse().sortBy('timestamp').then((r) => r[0])
+  if (prev && now - prev.timestamp <= MERGE_WINDOW_MS && prev.delta !== null) {
+    const total = prev.delta + delta
+    if (total === 0) {
+      await db.history.delete(prev.id)
+      return
+    }
+    await db.history.update(prev.id, {
+      timestamp: now,
+      delta: total,
+      action: countAction(total, label),
+      after: String(after),
+    })
+    return
   }
-  await db.activity.add(entry)
+  const entry: ActivityLog = {
+    id: newId(),
+    timestamp: now,
+    entityType,
+    entityId,
+    setId,
+    action: countAction(delta, label),
+    before: String(after - delta),
+    after: String(after),
+    mergeKey,
+    delta,
+  }
+  await db.history.add(entry)
+}
+
+function countAction(delta: number, label: string): string {
+  return `${delta > 0 ? '+' : '−'}${Math.abs(delta)} ${label}`
 }
 
 function summarise(v: unknown): string | null {

@@ -3,6 +3,7 @@ import { BackupBanner } from './components/BackupBanner'
 import { TabBar, type Tab } from './components/TabBar'
 import { requestPersistentStorage } from './db/backup'
 import { setSetting } from './db/meta'
+import { purgeDeletedSets } from './db/sets'
 import { SetsScreen } from './screens/SetsScreen'
 import { FindPieceScreen } from './screens/FindPieceScreen'
 import { MissingScreen } from './screens/MissingScreen'
@@ -13,6 +14,7 @@ export default function App() {
 
   useEffect(() => {
     requestPersistentStorage().then((granted) => setSetting('persistGranted', granted))
+    purgeDeletedSets()
   }, [])
 
   return (

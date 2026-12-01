@@ -5,7 +5,7 @@ import { getSetting } from '../db/meta'
 
 export function BackupBanner({ onOpenBackup }: { onOpenBackup: () => void }) {
   const state = useLiveQuery(async () => ({
-    hasData: (await db.sets.count()) > 0,
+    hasData: (await db.sets.count()) > 0 || (await db.extras.count()) > 0,
     last: await getSetting('lastBackupAt'),
   }))
   if (!state || !backupIsOverdue(state.last, state.hasData)) return null

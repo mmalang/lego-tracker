@@ -6,7 +6,7 @@ import { getSetting } from '../db/meta'
 
 /** Step-1 version: list + manual add. Rebrickable lookup, filters and detail come in steps 2–3. */
 export function SetsScreen() {
-  const sets = useLiveQuery(() => db.sets.orderBy('updatedAt').reverse().toArray())
+  const sets = useLiveQuery(async () => (await db.sets.orderBy('updatedAt').reverse().toArray()).filter((s) => s.deletedAt === null))
   const [adding, setAdding] = useState(false)
 
   return (

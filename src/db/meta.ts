@@ -1,14 +1,12 @@
 import { db } from './schema'
 
 export interface Settings {
-  rebrickableApiKey: string
   ownerTags: string[]
   lastBackupAt: number | null
   persistGranted: boolean | null
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  rebrickableApiKey: '',
   ownerTags: ['Mom', 'Son', 'Shared'],
   lastBackupAt: null,
   persistGranted: null,

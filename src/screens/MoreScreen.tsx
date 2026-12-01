@@ -3,16 +3,18 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, DATA_TABLES } from '../db/schema'
 import { downloadBackup, importBackupText, parseBackup, BackupError } from '../db/backup'
 import { getAllSettings, setSetting } from '../db/meta'
+import { getApiKey, maskKey, removeApiKey, setApiKey } from '../db/secrets'
+import { deletedSets, restoreSet, RECENTLY_DELETED_DAYS } from '../db/sets'
 
 export function MoreScreen() {
   const settings = useLiveQuery(() => getAllSettings())
-  const counts = useLiveQuery(async () => ({ sets: await db.sets.count(), history: await db.activity.count() }))
+  const counts = useLiveQuery(async () => ({ sets: await db.sets.count(), history: await db.history.count() }))
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   async function onExport() {
     const b = await downloadBackup()
-    setMsg({ ok: true, text: `Backup saved: ${b.counts.sets} sets, ${b.counts.activity} history entries.` })
+    setMsg({ ok: true, text: `Backup saved: ${b.counts.sets} sets, ${b.counts.history} history entries.` })
   }
 
   async function onImport(file: File) {
@@ -63,13 +65,8 @@ export function MoreScreen() {
       </div>
 
       {/* keyed so the uncontrolled inputs refresh after a restore */}
-      <div key={settings.rebrickableApiKey + settings.ownerTags.join()} className="card space-y-3">
+      <div key={settings.ownerTags.join()} className="card space-y-3">
         <h2 className="text-lg font-semibold">Settings</h2>
-        <label className="block text-sm">
-          Rebrickable API key
-          <input className="input mt-1" type="password" autoComplete="off" defaultValue={settings.rebrickableApiKey}
-            onBlur={(e) => setSetting('rebrickableApiKey', e.target.value.trim())} />
-        </label>
         <label className="block text-sm">
           Owner tags (comma-separated)
           <input className="input mt-1" defaultValue={settings.ownerTags.join(', ')}
@@ -77,9 +74,80 @@ export function MoreScreen() {
         </label>
       </div>
 
+      <ApiKeyCard />
+      <RecentlyDeleted />
+
       <div className="card">
         <button className="btn-danger w-full" onClick={onClearAll}>Clear all data</button>
       </div>
     </section>
+  )
+}
+
+function ApiKeyCard() {
+  const key = useLiveQuery(() => getApiKey())
+  const [draft, setDraft] = useState('')
+  const [editing, setEditing] = useState(false)
+  if (key === undefined) return null
+
+  return (
+    <div className="card space-y-3">
+      <h2 className="text-lg font-semibold">Rebrickable API key</h2>
+      <p className="text-sm text-zinc-500">
+        Stored only on this device. It is never included in backups or history, and is sent only to rebrickable.com.
+      </p>
+      {key && !editing ? (
+        <>
+          <p className="font-mono text-sm" aria-label="Saved key, masked">{maskKey(key)}</p>
+          <div className="flex gap-2">
+            <button className="btn-secondary flex-1" onClick={() => setEditing(true)}>Replace</button>
+            <button className="btn-danger flex-1" onClick={() => removeApiKey()}>Remove</button>
+          </div>
+        </>
+      ) : (
+        <form
+          className="space-y-2"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            await setApiKey(draft)
+            setDraft('')
+            setEditing(false)
+          }}
+        >
+          <input
+            className="input font-mono"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Paste your key"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <div className="flex gap-2">
+            <button className="btn-primary flex-1" type="submit" disabled={!draft.trim()}>Save key</button>
+            {editing && <button className="btn-secondary" type="button" onClick={() => setEditing(false)}>Cancel</button>}
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}
+
+function RecentlyDeleted() {
+  const sets = useLiveQuery(() => deletedSets())
+  if (!sets?.length) return null
+  return (
+    <div className="card space-y-3">
+      <h2 className="text-lg font-semibold">Recently deleted</h2>
+      <p className="text-sm text-zinc-500">Kept for {RECENTLY_DELETED_DAYS} days, then removed for good.</p>
+      <ul className="space-y-2">
+        {sets.map((s) => (
+          <li key={s.id} className="flex items-center gap-3">
+            <span className="flex-1 text-sm"><b>{s.name}</b> · {s.setNum}</span>
+            <button className="btn-secondary" onClick={() => restoreSet(s.id)}>Restore</button>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
