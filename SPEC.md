@@ -105,7 +105,7 @@ The sorting and rebuilding project is expected to take **6–8 months**, so the 
 - **External data:** Rebrickable API v3 (`/lego/sets/{set_num}/`, `/lego/sets/{set_num}/parts/`, `/lego/parts/`, `/lego/colors/`).
   - Cache all responses locally. Handle pagination and rate limits (about 1 request/sec, with backoff).
   - The API key is entered by the user and kept on the device. That's acceptable for a single-user personal app.
-- **Hosting:** Static hosting (GitHub Pages, Netlify or Vercel), free tier.
+- **Hosting:** GitHub Pages from the public repo `mmalang/lego-tracker`, published automatically on every push to `main`.
 - **Testing:** Vitest for data and logic; Playwright for one happy-path test (add set → mark parts → lookup → missing list → export).
 
 ### Indexing for the lookup (F4)
@@ -146,7 +146,7 @@ Pause for review after steps 1b, 4 and 7.
 ## 9. Open questions (answered)
 - Should the son's and the parent's sets be tracked separately (owner tag), or as one shared collection?
 - Roughly how many sets? (This affects whether a first-time bulk import is worth adding to the MVP.)
-- Preferred host: GitHub Pages, Netlify or Vercel?
+- Preferred host: ~~GitHub Pages, Netlify or Vercel?~~ GitHub Pages.
 - Is it okay to sign up for a free Rebrickable account for the API key?
 
 ## 10. Decisions (after design review)

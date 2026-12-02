@@ -20,7 +20,14 @@ npm run phone    # prints a "Network:" URL such as http://192.168.1.23:5173
 Open that Network URL in the phone's browser. Over plain http the app works,
 but it can't be installed to the home screen or work offline, and the browser
 won't promise to keep its storage. Your data lives on the phone, not the computer.
-For the full app, deploy it to an https host (spec step 7).
+For the full app (installable, offline), use the GitHub Pages address below.
+
+## Hosting (GitHub Pages)
+
+Every push to `main` runs the tests, builds the app and publishes it to
+`https://mmalang.github.io/lego-tracker/` (see `.github/workflows/deploy.yml`).
+
+One-time setup: on GitHub, **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
 ## Status (spec §8 build order)
 
