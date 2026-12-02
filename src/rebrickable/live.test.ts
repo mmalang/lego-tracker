@@ -8,6 +8,9 @@ import { RebrickableClient } from './client'
 import { fetchSetForImport, resolveSetNumber } from './importer'
 import type { RbColor, RbPart } from './types'
 
+// Vitest runs in Node; the app's type settings are for the browser, so declare just what's used.
+declare const process: { env: Record<string, string | undefined> }
+
 const live = process.env.LIVE === '1'
 const client = () => new RebrickableClient({ transport: (u, i) => fetch(u, i), apiKey: process.env.RB_KEY ?? '' })
 const defaults = { owner: 'Shared', location: 'Storage' as const }
