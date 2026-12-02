@@ -1,4 +1,5 @@
 import { addSet, type NewPart, type NewSet } from '../db/sets'
+import { db } from '../db/schema'
 import { RebrickableError, type RebrickableClient } from './client'
 import type { RbColor, RbInventoryPart, RbPart, RbPartCategory, RbSet, RbSetMinifig, RbTheme } from './types'
 
@@ -74,12 +75,24 @@ export function familyKeys(details: Map<string, RbPart>, partNums: string[]): Ma
   return out
 }
 
+const partCacheKey = (n: string) => `rb-part:${n}`
+
+/**
+ * Part details (moulds, prints, BrickLink ids), cached per part number. Sets
+ * share most of their parts, so after the first few sets almost nothing new
+ * has to be downloaded.
+ */
 async function partDetails(client: RebrickableClient, partNums: string[]): Promise<Map<string, RbPart>> {
   const out = new Map<string, RbPart>()
   const unique = [...new Set(partNums)]
-  for (let i = 0; i < unique.length; i += 100) {
-    const batch = unique.slice(i, i + 100)
+  const cached = await db.apiCache.bulkGet(unique.map(partCacheKey))
+  cached.forEach((row, i) => row && out.set(unique[i], row.data as RbPart))
+  const missing = unique.filter((n) => !out.has(n))
+  for (let i = 0; i < missing.length; i += 100) {
+    const batch = missing.slice(i, i + 100)
     const parts = await client.getAll<RbPart>('/lego/parts/', { part_nums: batch.join(','), inc_part_details: 1 })
+    const now = Date.now()
+    await db.apiCache.bulkPut(parts.map((p) => ({ url: partCacheKey(p.part_num), fetchedAt: now, data: p })))
     for (const p of parts) out.set(p.part_num, p)
   }
   // Printed parts point at a base part we may not have fetched yet.

@@ -66,6 +66,29 @@ describe('RebrickableClient', () => {
     expect(waits).toEqual([3000, 4000])
   })
 
+  it('slows down for the rest of the session after being throttled', async () => {
+    let throttled = true
+    const waits: number[] = []
+    let clock = 0
+    const t: Transport = async (url, init) => {
+      if (throttled) { throttled = false; return new Response('{}', { status: 429 }) }
+      return sampleTransport(url, init)
+    }
+    const c = new RebrickableClient({ transport: t, apiKey: 'k', minIntervalMs: 1100, now: () => clock, sleep: async (ms) => { waits.push(ms); clock += ms } })
+    await c.get('/lego/sets/90001-1/')
+    expect(c.currentIntervalMs).toBe(2200)
+    waits.length = 0
+    await c.get('/lego/sets/90002-1/')
+    expect(waits).toEqual([2200])
+  })
+
+  it('never waits longer than 10 seconds between requests', async () => {
+    const t: Transport = async () => new Response('{}', { status: 429, headers: { 'Retry-After': '1' } })
+    const c = new RebrickableClient({ transport: t, apiKey: 'k', minIntervalMs: 1100, maxRetries: 6, sleep: noSleep })
+    await expect(c.get('/lego/colors/')).rejects.toThrow(/limiting requests/)
+    expect(c.currentIntervalMs).toBe(10_000)
+  })
+
   it('explains a rejected key', async () => {
     const t: Transport = async () => new Response('{}', { status: 401 })
     const c = new RebrickableClient({ transport: t, apiKey: 'bad', minIntervalMs: 0, sleep: noSleep })
@@ -149,6 +172,21 @@ describe('fetchSetForImport', () => {
     expect(s).toMatchObject({ setNum: '90002-1', theme: 'Sample Castle', owner: 'Son', location: 'Display', subLocation: 'Shelf', status: 'Not started' })
     expect(await db.parts.where('setId').equals(id).count()).toBe(6)
     expect(await db.parts.where('family').equals('3069').count()).toBe(1)
+  })
+})
+
+describe('request count', () => {
+  it('does not download details again for parts already seen in another set', async () => {
+    const t = vi.fn(sampleTransport)
+    const c = new RebrickableClient({ transport: t, apiKey: 'k', minIntervalMs: 0, sleep: noSleep })
+    const partsCalls = () => t.mock.calls.filter(([u]) => new URL(u).pathname.endsWith('/lego/parts/')).length
+    for (const n of ['90001', '90004']) {
+      const r = await resolveSetNumber(c, n)
+      if (r.kind !== 'found') throw new Error()
+      await importSet(c, r.set, defaults, 'sample')
+    }
+    // 90004 only uses parts that 90001 already had, so no second details download.
+    expect(partsCalls()).toBe(1)
   })
 })
 

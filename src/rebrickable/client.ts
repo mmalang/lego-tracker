@@ -35,6 +35,8 @@ export class RebrickableClient {
   private queue: Promise<unknown> = Promise.resolve()
   private lastRequestAt = Number.NEGATIVE_INFINITY
   private readonly opts: Required<ClientOptions>
+  /** Current gap between requests. Grows when Rebrickable throttles us, and stays slower for the session. */
+  private intervalMs: number
 
   constructor(opts: ClientOptions) {
     this.opts = {
@@ -44,7 +46,16 @@ export class RebrickableClient {
       now: () => Date.now(),
       ...opts,
     }
+    this.intervalMs = this.opts.minIntervalMs
   }
+
+  /** The gap currently used between requests (for display and tests). */
+  get currentIntervalMs(): number {
+    return this.intervalMs
+  }
+
+  /** Maximum gap after repeated throttling. */
+  static readonly MAX_INTERVAL_MS = 10_000
 
   /** GET a path like `/lego/sets/10294-1/`, using the cache when fresh. */
   async get<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
@@ -72,7 +83,7 @@ export class RebrickableClient {
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
     const run = this.queue.then(async () => {
-      const wait = this.lastRequestAt + this.opts.minIntervalMs - this.opts.now()
+      const wait = this.lastRequestAt + this.intervalMs - this.opts.now()
       if (wait > 0) await this.opts.sleep(wait)
       try {
         return await task()
@@ -95,6 +106,10 @@ export class RebrickableClient {
         throw new RebrickableError('Could not reach Rebrickable. Check your internet connection.')
       }
       if (res.ok) return (await res.json()) as T
+      if (res.status === 429) {
+        // Throttled: slow down for the rest of the session, not just this request.
+        this.intervalMs = Math.min(RebrickableClient.MAX_INTERVAL_MS, Math.max(2000, this.intervalMs * 2))
+      }
       if (res.status === 429 && attempt < this.opts.maxRetries) {
         const retryAfter = Number(res.headers.get('Retry-After'))
         await this.opts.sleep(retryAfter > 0 ? retryAfter * 1000 : 2000 * 2 ** attempt)
@@ -103,7 +118,7 @@ export class RebrickableClient {
       if (res.status === 401 || res.status === 403)
         throw new RebrickableError('Rebrickable rejected the API key. Check it under More → Rebrickable API key.', res.status)
       if (res.status === 404) throw new RebrickableError('Not found on Rebrickable.', 404)
-      if (res.status === 429) throw new RebrickableError('Rebrickable is busy. Try again in a minute.', 429)
+      if (res.status === 429) throw new RebrickableError('Rebrickable is limiting requests right now. Tap Try again in a few minutes.', 429)
       throw new RebrickableError(`Rebrickable error (${res.status}).`, res.status)
     }
   }
