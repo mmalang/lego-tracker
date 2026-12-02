@@ -4,6 +4,8 @@ import { db, DATA_TABLES } from '../db/schema'
 import { downloadBackup, importBackupText, parseBackup, BackupError } from '../db/backup'
 import { getAllSettings } from '../db/meta'
 import { getApiKey, maskKey, removeApiKey, setApiKey } from '../db/secrets'
+import { adjustExtra } from '../db/extras'
+import { PartImage } from '../components/PartImage'
 import { activeSets, deleteSet, deletedSets, restoreSet, RECENTLY_DELETED_DAYS } from '../db/sets'
 
 export function MoreScreen() {
@@ -64,6 +66,7 @@ export function MoreScreen() {
         </p>
       </div>
 
+      <ExtrasCard />
       <ApiKeyCard />
       <SampleSets />
       <RecentlyDeleted />
@@ -153,6 +156,37 @@ function SampleSets() {
       <button className="btn-secondary w-full" onClick={async () => {
         for (const s of (await activeSets()).filter((x) => x.source === 'sample')) await deleteSet(s.id)
       }}>Remove sample sets</button>
+    </div>
+  )
+}
+
+/** Loose pieces that belong to none of the sets, counted from Find Piece. */
+function ExtrasCard() {
+  const extras = useLiveQuery(() => db.extras.toArray())
+  const [open, setOpen] = useState(false)
+  if (!extras?.length) return null
+  const total = extras.reduce((n, e) => n + e.qty, 0)
+  return (
+    <div className="card space-y-3">
+      <button className="flex w-full items-center justify-between text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <h2 className="text-lg font-semibold">Extras</h2>
+        <span className="text-sm text-zinc-500">{total} pieces · {extras.length} kinds {open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <ul className="space-y-2">
+          {extras.sort((a, b) => a.partName.localeCompare(b.partName)).map((e) => (
+            <li key={e.id} className="flex items-center gap-3">
+              <PartImage url={e.imageUrl} size={40} />
+              <span className="min-w-0 flex-1 text-sm">
+                <b>{e.partName}</b>
+                <span className="block text-xs text-zinc-500">{e.colorName}</span>
+              </span>
+              <button className="btn-secondary min-h-9 px-3" onClick={() => adjustExtra(e, -1)} aria-label="One less">−</button>
+              <span className="w-6 text-center font-bold tabular-nums">{e.qty}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

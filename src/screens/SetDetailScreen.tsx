@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, SET_LOCATIONS, SET_STATUSES, type SetLocation, type SetPart, type SetStatus } from '../db/schema'
 import { adjustFound, deleteSet, markAllFound, progressOf, restoreSet, setFound, undoChanges, updateSet } from '../db/sets'
 import { groupParts, suggestStatus, type GroupMode, type PartCard, type Section } from '../lib/grouping'
-import { getClient } from '../rebrickable'
-import { loadCatalog } from '../rebrickable/importer'
+import { useCatalog } from '../components/useCatalog'
 import { useToast } from '../components/Toast'
 import { PartImage, Swatch } from '../components/PartImage'
 import { SetThumb } from '../components/SetThumb'
@@ -13,23 +12,11 @@ const PREFS_KEY = 'checklistPrefs'
 interface Prefs { mode: GroupMode; showSpares: boolean; showStickers: boolean }
 const DEFAULT_PREFS: Prefs = { mode: 'shape', showSpares: false, showStickers: false }
 
-/** Category names (Bricks, Plates…) from the cached Rebrickable catalogue; works offline once cached. */
-function useCategoryNames(): Map<number, string> {
-  const [names, setNames] = useState(new Map<number, string>())
-  useEffect(() => {
-    getClient()
-      .then(({ client }) => loadCatalog(client))
-      .then(({ categories }) => setNames(new Map([...categories.values()].map((c) => [c.id, c.name]))))
-      .catch(() => undefined) // offline with nothing cached: falls back to "Other parts"
-  }, [])
-  return names
-}
-
 export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () => void }) {
   const set = useLiveQuery(() => db.sets.get(setId), [setId])
   const parts = useLiveQuery(() => db.parts.where('setId').equals(setId).toArray(), [setId])
   const prefs = useLiveQuery(async () => ({ ...DEFAULT_PREFS, ...((await db.meta.get(PREFS_KEY))?.value as Partial<Prefs> | undefined) }))
-  const categoryNames = useCategoryNames()
+  const { categoryNames } = useCatalog()
   const [tab, setTab] = useState<'parts' | 'history'>('parts')
   const toast = useToast()
 

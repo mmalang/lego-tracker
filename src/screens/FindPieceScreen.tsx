@@ -1,2 +1,340 @@
-import { Placeholder } from './Placeholder'
-export const FindPieceScreen = () => <Placeholder title="Find Piece" step="build step 4 (F4)" />
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, type LegoSet, type SetPart } from '../db/schema'
+import { adjustFound, progressOf } from '../db/sets'
+import { adjustExtra, extraCount } from '../db/extras'
+import { buildPieces, categoriesInUse, countableLines, findMatches, searchPieces, type Match, type Piece } from '../lib/findPiece'
+import { useCatalog } from '../components/useCatalog'
+import { useToast } from '../components/Toast'
+import { PartImage, Swatch } from '../components/PartImage'
+
+type View =
+  | { kind: 'home' }
+  | { kind: 'category'; categoryId: number | null }
+  | { kind: 'piece'; family: string; colorId: number | null; otherColours?: boolean }
+
+const RECENT_KEY = 'recentPieces'
+interface Recent { family: string; colorId: number }
+
+/** Everything the lookup needs, read once per change. Works offline: no network involved. */
+function useCollection() {
+  return useLiveQuery(async () => {
+    const sets = (await db.sets.toArray()).filter((s) => s.deletedAt === null)
+    const parts = await db.parts.toArray()
+    const lines = countableLines(parts, sets)
+    const bySet = new Map<string, SetPart[]>()
+    for (const p of parts) (bySet.get(p.setId) ?? bySet.set(p.setId, []).get(p.setId)!).push(p)
+    const progress = new Map(sets.map((s) => [s.id, progressOf(bySet.get(s.id) ?? []).pct]))
+    const recent = ((await db.meta.get(RECENT_KEY))?.value as Recent[] | undefined) ?? []
+    return { sets, lines, progress, recent }
+  })
+}
+
+export function FindPieceScreen() {
+  const data = useCollection()
+  const { categoryNames, colors } = useCatalog()
+  const [query, setQuery] = useState('')
+  const [view, setView] = useState<View>({ kind: 'home' })
+  const pieces = useMemo(() => (data ? buildPieces(data.lines) : new Map<string, Piece>()), [data])
+
+  // Forward steps go into browser history so the phone's back gesture steps back.
+  const go = (v: View) => { history.pushState({ find: v }, ''); setView(v); document.querySelector('main')?.scrollTo(0, 0) }
+  // Picking a colour refines the same step, so one back gesture still leaves the piece.
+  const replace = (v: View) => { history.replaceState({ find: v }, ''); setView(v) }
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => setView((e.state?.find as View | undefined) ?? { kind: 'home' })
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+  const back = () => history.back()
+
+  if (!data) return null
+  if (data.sets.length === 0) {
+    return (
+      <section>
+        <h1 className="mb-4 text-2xl font-bold">Find Piece</h1>
+        <p className="card text-zinc-500">Add your sets first (Sets → + Add). Find Piece then shows which of your sets each loose piece belongs to.</p>
+      </section>
+    )
+  }
+
+  if (view.kind === 'piece') {
+    const piece = pieces.get(view.family)
+    if (!piece) return <BackOnly onBack={back} text="That piece is no longer in any of your sets." />
+    return (
+      <PieceView
+        piece={piece}
+        colorId={view.colorId}
+        showOtherColours={!!view.otherColours}
+        colors={colors}
+        data={data}
+        onBack={back}
+        onColour={(colorId) => replace({ kind: 'piece', family: piece.family, colorId })}
+        onOtherColours={() => replace({ kind: 'piece', family: piece.family, colorId: null, otherColours: true })}
+      />
+    )
+  }
+
+  const results = searchPieces(pieces.values(), query)
+  const inCategory = view.kind === 'category' ? [...pieces.values()].filter((p) => p.categoryId === view.categoryId) : []
+
+  return (
+    <section className="space-y-4">
+      <h1 className="text-2xl font-bold">Find Piece</h1>
+      <SearchBox value={query} onChange={setQuery} />
+
+      {query.trim() ? (
+        results.length ? (
+          <PieceGrid pieces={results} onPick={(p) => go({ kind: 'piece', family: p.family, colorId: p.colours.length === 1 ? p.colours[0].colorId : null })} />
+        ) : (
+          <p className="card text-sm text-zinc-500">
+            No piece matching <b>{query}</b> is in any of your sets. Try fewer words, the number printed inside the piece, or browse by shape below.
+          </p>
+        )
+      ) : view.kind === 'category' ? (
+        <>
+          <button className="btn-secondary min-h-10 px-3" onClick={back}>‹ All shapes</button>
+          <h2 className="text-lg font-bold">{categoryNames.get(view.categoryId ?? -1) ?? 'Other parts'}</h2>
+          <PieceGrid pieces={inCategory.sort((a, b) => b.remaining - a.remaining || a.name.localeCompare(b.name))}
+            onPick={(p) => go({ kind: 'piece', family: p.family, colorId: p.colours.length === 1 ? p.colours[0].colorId : null })} />
+        </>
+      ) : (
+        <>
+          <RecentRow recent={data.recent} pieces={pieces} onPick={(r) => go({ kind: 'piece', family: r.family, colorId: r.colorId })} />
+          <div>
+            <h2 className="mb-2 font-bold">Browse by shape</h2>
+            <div className="grid grid-cols-2 gap-2">
+              {categoriesInUse(pieces.values()).map((c) => (
+                <button key={String(c.categoryId)} className="card flex items-center gap-3 p-3 text-left" onClick={() => go({ kind: 'category', categoryId: c.categoryId })}>
+                  <PartImage url={c.imageUrl} size={44} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold">{categoryNames.get(c.categoryId ?? -1) ?? 'Other parts'}</span>
+                    <span className="block text-xs text-zinc-500">{c.pieces} shapes · {c.remaining.toLocaleString()} to find</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
+function SearchBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => ref.current?.focus(), []) // spec: opens ready to type
+  return (
+    <input ref={ref} className="input text-lg" type="search" inputMode="search" enterKeyHint="search"
+      placeholder="Part number or name, e.g. 3001" aria-label="Find a piece"
+      value={value} onChange={(e) => onChange(e.target.value)} />
+  )
+}
+
+function PieceGrid({ pieces, onPick }: { pieces: Piece[]; onPick: (p: Piece) => void }) {
+  return (
+    <ul className="grid grid-cols-2 gap-2">
+      {pieces.map((p) => (
+        <li key={p.family}>
+          <button className="card flex h-full w-full flex-col items-center gap-2 p-3 text-center" onClick={() => onPick(p)}>
+            <PartImage url={p.imageUrl} size={72} />
+            <span className="text-sm font-semibold leading-tight">{p.name}</span>
+            <span className="text-xs text-zinc-500">
+              {p.partNums.slice(0, 2).join(', ')}{p.partNums.length > 2 ? '…' : ''}
+              <br />
+              {p.remaining > 0 ? `${p.remaining} to find · ` : '✓ all found · '}{p.colours.length} colour{p.colours.length === 1 ? '' : 's'}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function RecentRow({ recent, pieces, onPick }: { recent: Recent[]; pieces: Map<string, Piece>; onPick: (r: Recent) => void }) {
+  const items = recent.map((r) => ({ r, p: pieces.get(r.family), c: pieces.get(r.family)?.colours.find((c) => c.colorId === r.colorId) })).filter((x) => x.p && x.c)
+  if (!items.length) return null
+  return (
+    <div>
+      <h2 className="mb-2 font-bold">Recently found</h2>
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {items.map(({ r, p, c }) => (
+          <button key={`${r.family}:${r.colorId}`} className="card flex w-24 shrink-0 flex-col items-center gap-1 p-2 text-center" onClick={() => onPick(r)}>
+            <PartImage url={c!.imageUrl ?? p!.imageUrl} rgb={c!.rgb} size={52} />
+            <span className="line-clamp-2 text-xs font-medium leading-tight">{p!.name}</span>
+            <span className="flex items-center gap-1 text-[11px] text-zinc-500"><Swatch rgb={c!.rgb} size={10} />{c!.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function BackOnly({ onBack, text }: { onBack: () => void; text: string }) {
+  return (
+    <section className="space-y-4">
+      <button className="btn-secondary min-h-10 px-3" onClick={onBack}>‹ Back</button>
+      <p className="card text-zinc-500">{text}</p>
+    </section>
+  )
+}
+
+interface PieceViewProps {
+  piece: Piece
+  colorId: number | null
+  showOtherColours: boolean
+  colors: { id: number; name: string; rgb: string }[]
+  data: { sets: LegoSet[]; lines: SetPart[]; progress: Map<string, number> }
+  onBack: () => void
+  onColour: (colorId: number) => void
+  onOtherColours: () => void
+}
+
+function PieceView({ piece, colorId, showOtherColours, colors, data, onBack, onColour, onOtherColours }: PieceViewProps) {
+  const toast = useToast()
+  const colour = piece.colours.find((c) => c.colorId === colorId)
+  const catalogColour = colors.find((c) => c.id === colorId)
+  const matches = colorId === null ? [] : findMatches(data.lines, data.sets, piece.family, colorId, data.progress)
+  const needed = matches.filter((m) => m.remaining > 0)
+  const complete = matches.filter((m) => m.remaining === 0)
+  const colourName = colour?.name ?? catalogColour?.name ?? ''
+  const colourRgb = colour?.rgb ?? catalogColour?.rgb ?? 'cccccc'
+  const extras = useLiveQuery(() => (colorId === null ? 0 : extraCount(piece.family, colorId)), [piece.family, colorId])
+
+  async function remember() {
+    if (colorId === null) return
+    const cur = ((await db.meta.get(RECENT_KEY))?.value as Recent[] | undefined) ?? []
+    const next = [{ family: piece.family, colorId }, ...cur.filter((r) => !(r.family === piece.family && r.colorId === colorId))].slice(0, 12)
+    await db.meta.put({ key: RECENT_KEY, value: next })
+  }
+
+  async function found(m: Match) {
+    const applied = await adjustFound(m.line.id, 1)
+    if (!applied) return
+    await remember()
+    toast({
+      text: `+1 ${piece.name}, ${colourName} → ${m.set.name} (${m.line.qtyFound + 1}/${m.line.qtyNeeded})`,
+      onAction: () => adjustFound(m.line.id, -1).then(() => undefined),
+    })
+  }
+
+  async function toExtras(delta: number) {
+    if (colorId === null) return
+    const applied = await adjustExtra({ partNum: piece.family, colorId, partName: piece.name, colorName: colourName, imageUrl: colour?.imageUrl ?? piece.imageUrl }, delta)
+    if (!applied) return
+    await remember()
+    if (applied > 0)
+      toast({
+        text: `+1 ${piece.name}, ${colourName} → Extras`,
+        onAction: () => adjustExtra({ partNum: piece.family, colorId, partName: piece.name, colorName: colourName, imageUrl: null }, -1).then(() => undefined),
+      })
+  }
+
+  return (
+    <section className="space-y-4">
+      <button className="btn-secondary min-h-10 px-3" onClick={onBack}>‹ Back</button>
+
+      <div className="flex items-center gap-3">
+        <PartImage url={colour?.imageUrl ?? piece.imageUrl} rgb={colorId === null ? undefined : colourRgb} size={88} />
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold leading-tight">{piece.name}</h1>
+          <p className="text-sm text-zinc-500">{piece.partNums.join(', ')}</p>
+          <p className="text-sm text-zinc-500">In {piece.setCount} of your sets</p>
+        </div>
+      </div>
+
+      <div>
+        <h2 className="mb-2 font-bold">{colorId === null ? 'Which colour is it?' : 'Colour'}</h2>
+        <div className="flex flex-wrap gap-2">
+          {piece.colours.map((c) => (
+            <button key={c.colorId} onClick={() => onColour(c.colorId)} aria-pressed={c.colorId === colorId}
+              className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium ring-1 ${c.colorId === colorId ? 'bg-zinc-900 text-white ring-zinc-900 dark:bg-zinc-100 dark:text-zinc-900' : 'bg-white ring-zinc-300 dark:bg-zinc-900 dark:ring-zinc-700'}`}>
+              <Swatch rgb={c.rgb} />
+              {c.name}
+              {c.remaining > 0 && <span className="rounded-full bg-red-600 px-1.5 text-xs text-white">{c.remaining}</span>}
+            </button>
+          ))}
+          <button onClick={onOtherColours} className="min-h-11 rounded-xl px-3 text-sm font-medium text-zinc-500 ring-1 ring-dashed ring-zinc-300 dark:ring-zinc-700">
+            Other colour…
+          </button>
+        </div>
+      </div>
+
+      {showOtherColours && (
+        <div className="card">
+          <p className="mb-2 text-sm text-zinc-500">Colours this piece isn't used in by any of your sets. Pick one to put it in Extras.</p>
+          <div className="flex max-h-72 flex-wrap gap-2 overflow-y-auto">
+            {colors.filter((c) => !piece.colours.some((x) => x.colorId === c.id)).map((c) => (
+              <button key={c.id} onClick={() => onColour(c.id)} className="flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm ring-1 ring-zinc-300 dark:ring-zinc-700">
+                <Swatch rgb={c.rgb} size={18} />{c.name}
+              </button>
+            ))}
+            {!colors.length && <p className="text-sm text-zinc-500">The colour list isn't available offline yet.</p>}
+          </div>
+        </div>
+      )}
+
+      {colorId !== null && (
+        <>
+          {needed.length > 0 ? (
+            <div className="space-y-2">
+              <h2 className="font-bold">Still needed · {needed.length} {needed.length === 1 ? 'set' : 'sets'}</h2>
+              {needed.map((m, i) => <MatchCard key={m.line.id} m={m} primary={i === 0} onFound={() => found(m)} />)}
+            </div>
+          ) : (
+            <div className="card space-y-3">
+              <p className="font-semibold">
+                {matches.length ? `Every set with ${colourName} ${piece.name} already has all it needs.` : `None of your sets uses ${piece.name} in ${colourName}.`}
+              </p>
+              <p className="text-sm text-zinc-500">Put it in Extras so you don't have to look it up again.</p>
+              <button className="btn-primary w-full" onClick={() => toExtras(1)}>+1 to Extras</button>
+            </div>
+          )}
+
+          {!!extras && (
+            <div className="flex items-center gap-3 rounded-2xl bg-zinc-100 p-3 text-sm dark:bg-zinc-800">
+              <span className="flex-1">You have <b>{extras}</b> in Extras.</span>
+              <button className="btn-secondary min-h-9" onClick={() => toExtras(-1)} aria-label="One less in Extras">−</button>
+              <button className="btn-secondary min-h-9" onClick={() => toExtras(1)} aria-label="One more in Extras">+</button>
+            </div>
+          )}
+
+          {complete.length > 0 && (
+            <div className="space-y-2">
+              <h2 className="font-bold text-zinc-500">Already complete · {complete.length}</h2>
+              {complete.map((m) => (
+                <div key={m.line.id} className="card flex items-center gap-3 opacity-60">
+                  <span className="flex-1 text-sm"><b>{m.set.name}</b> · {m.line.qtyNeeded} of {m.line.qtyNeeded}{groupLabel(m)}</span>
+                  <span className="grid h-7 w-7 place-items-center rounded-full bg-green-600 text-sm font-bold text-white">✓</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+function groupLabel(m: Match): string {
+  return m.line.group !== 'set' ? ` · ${m.line.group}` : m.line.partNum !== m.line.family ? ` · ${m.line.partNum}` : ''
+}
+
+function MatchCard({ m, primary, onFound }: { m: Match; primary: boolean; onFound: () => void }) {
+  const where = m.set.location === 'In progress (table)' ? 'On the table' : m.set.location
+  return (
+    <div className={`card ${primary ? 'ring-2 ring-red-600' : ''}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="font-semibold">{m.set.name}</div>
+          <div className="text-xs text-zinc-500">{m.set.setNum} · {m.set.status} · {where}{m.set.subLocation ? ` · ${m.set.subLocation}` : ''}{groupLabel(m)}</div>
+        </div>
+        {primary && <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-950 dark:text-red-200">Best match</span>}
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <span className="text-sm">Found <b>{m.line.qtyFound}</b> of {m.line.qtyNeeded} · <b className="text-red-600">{m.remaining} needed</b></span>
+        <button className={primary ? 'btn-primary min-w-28' : 'btn-secondary min-w-28'} onClick={onFound}>+1 Found</button>
+      </div>
+    </div>
+  )
+}
