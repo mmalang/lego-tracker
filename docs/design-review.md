@@ -118,3 +118,9 @@ How the app complies:
 - Only the owner's own sets are fetched; no bulk catalogue download through the API.
 
 Fallback if Rebrickable blocks new API apps: a one-time script run on a computer that reads the CSV downloads and writes a file in the app's backup format, which the app imports.
+
+### Live check (2 Dec 2026, with the owner's key)
+- `10294` resolves to `10294-1`; colours carry BrickLink ids as `external_ids.BrickLink.ext_ids` (Red → 5).
+- `inc_part_details=1` returns `print_of`, `molds` and `alternates` as the app expects. Printed parts have their own BrickLink numbers (e.g. `3069bpr0001` → `3069pb0534`), which the app stores.
+- Set 60320-1: 292 inventory lines incl. 15 spares and 1 sticker sheet, 4 minifigs in their own groups, **277/277 non-spare lines mapped to BrickLink**. 539 countable pieces vs Rebrickable's 540 (the sticker sheet is not counted).
+- CORS: `Access-Control-Allow-Origin: *` and `authorization` allowed in preflight, so the phone app can call the API directly; no proxy needed.
