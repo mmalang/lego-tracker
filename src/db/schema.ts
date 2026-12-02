@@ -38,7 +38,7 @@ export interface LegoSet {
   location: SetLocation
   subLocation: string
   notes: string
-  source: 'rebrickable' | 'manual'
+  source: 'rebrickable' | 'manual' | 'sample'
   createdAt: number
   updatedAt: number
   deletedAt: number | null // soft delete; purged after 30 days

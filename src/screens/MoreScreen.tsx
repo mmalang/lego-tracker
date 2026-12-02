@@ -4,7 +4,7 @@ import { db, DATA_TABLES } from '../db/schema'
 import { downloadBackup, importBackupText, parseBackup, BackupError } from '../db/backup'
 import { getAllSettings, setSetting } from '../db/meta'
 import { getApiKey, maskKey, removeApiKey, setApiKey } from '../db/secrets'
-import { deletedSets, restoreSet, RECENTLY_DELETED_DAYS } from '../db/sets'
+import { activeSets, deleteSet, deletedSets, restoreSet, RECENTLY_DELETED_DAYS } from '../db/sets'
 
 export function MoreScreen() {
   const settings = useLiveQuery(() => getAllSettings())
@@ -75,6 +75,7 @@ export function MoreScreen() {
       </div>
 
       <ApiKeyCard />
+      <SampleSets />
       <RecentlyDeleted />
 
       <div className="card">
@@ -148,6 +149,20 @@ function RecentlyDeleted() {
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+function SampleSets() {
+  const n = useLiveQuery(async () => (await activeSets()).filter((s) => s.source === 'sample').length)
+  if (!n) return null
+  return (
+    <div className="card space-y-3">
+      <h2 className="text-lg font-semibold">Sample sets</h2>
+      <p className="text-sm text-zinc-500">{n} made-up sample {n === 1 ? 'set is' : 'sets are'} in your collection.</p>
+      <button className="btn-secondary w-full" onClick={async () => {
+        for (const s of (await activeSets()).filter((x) => x.source === 'sample')) await deleteSet(s.id)
+      }}>Remove sample sets</button>
     </div>
   )
 }

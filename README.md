@@ -26,7 +26,7 @@ For the full app, deploy it to an https host (spec step 7).
 
 - [x] **Step 1** — PWA scaffold, Dexie schema, backup export/import, backup reminder, persistent storage request
 - [x] **Step 1b** — sync-ready ids, device-only API key, soft delete + Recently deleted, merged history, undo-ready counts, Extras
-- [ ] Step 2 — Rebrickable client + Add Set (F1), bulk add
+- [x] **Step 2** — Rebrickable client (rate limit, retries, cache), forgiving set lookup with version pick list, minifig parts, BrickLink ids, part families, stickers, bulk add with resume. Runs on made-up sample data until an API key is saved
 - [ ] Step 3 — Collection view + set checklist (F2, F3)
 - [ ] Step 4 — Find Piece lookup (F4)
 - [ ] Step 5 — Missing pieces, orders, CSV / BrickLink XML (F5)
