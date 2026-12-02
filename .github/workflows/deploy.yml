@@ -1,4 +1,4 @@
-# Builds the app, runs the tests, and publishes it to GitHub Pages on every push to main.
+# Builds the app, runs the unit and end-to-end tests, and publishes it to GitHub Pages on every push to main.
 # One-time setup: repo Settings → Pages → Source: "GitHub Actions".
 name: Deploy to GitHub Pages
 
@@ -28,6 +28,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # End-to-end journey on a phone-sized screen (sample data, no API key needed).
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --trace off
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

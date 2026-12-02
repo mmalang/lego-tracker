@@ -117,7 +117,7 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
       <div className="grid grid-cols-2 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800" role="tablist">
         {(['parts', 'history'] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-            className={`min-h-10 rounded-lg text-sm font-semibold capitalize ${tab === t ? 'bg-white shadow dark:bg-zinc-900' : 'text-zinc-500'}`}>
+            className={`min-h-11 rounded-lg text-sm font-semibold capitalize ${tab === t ? 'bg-white shadow dark:bg-zinc-900' : 'text-zinc-500'}`}>
             {t}
           </button>
         ))}
@@ -133,7 +133,7 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
             <div className="inline-flex rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800" aria-label="Group by">
               {(['shape', 'colour'] as const).map((m) => (
                 <button key={m} aria-pressed={prefs.mode === m} onClick={() => savePrefs({ mode: m })}
-                  className={`min-h-9 rounded-lg px-3 font-semibold ${prefs.mode === m ? 'bg-white shadow dark:bg-zinc-900' : 'text-zinc-500'}`}>
+                  className={`min-h-11 rounded-lg px-3 font-semibold ${prefs.mode === m ? 'bg-white shadow dark:bg-zinc-900' : 'text-zinc-500'}`}>
                   By {m}
                 </button>
               ))}
@@ -159,13 +159,13 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
 }
 
 function BackButton({ onBack }: { onBack: () => void }) {
-  return <button className="btn-secondary min-h-10 px-3" onClick={onBack}>‹ Sets</button>
+  return <button className="btn-secondary min-h-11 px-3" onClick={onBack}>‹ Sets</button>
 }
 
 function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {
   return (
     <button aria-pressed={on} onClick={() => set(!on)}
-      className={`min-h-9 rounded-full px-3 font-medium ring-1 ${on ? 'bg-zinc-900 text-white ring-zinc-900 dark:bg-zinc-100 dark:text-zinc-900' : 'ring-zinc-300 dark:ring-zinc-700'}`}>
+      className={`min-h-11 rounded-full px-3 font-medium ring-1 ${on ? 'bg-zinc-900 text-white ring-zinc-900 dark:bg-zinc-100 dark:text-zinc-900' : 'ring-zinc-300 dark:ring-zinc-700'}`}>
       {on ? '✓ ' : ''}{label}
     </button>
   )

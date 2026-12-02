@@ -24,7 +24,7 @@ export function AddSetSheet({ onDone }: { onDone: () => void }) {
     <section className="card mb-4 space-y-3" aria-label="Add sets">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Add sets</h2>
-        <button className="btn-secondary min-h-9 px-3" onClick={onDone} aria-label="Close">✕</button>
+        <button className="btn-secondary min-h-11 min-w-11 px-3" onClick={onDone} aria-label="Close">✕</button>
       </div>
       {choice?.mode === 'sample' && (
         <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-950 dark:text-sky-100">
@@ -35,7 +35,7 @@ export function AddSetSheet({ onDone }: { onDone: () => void }) {
       <div className="grid grid-cols-2 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800" role="tablist">
         {(['one', 'list'] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t}
-            className={`min-h-10 rounded-lg text-sm font-semibold ${tab === t ? 'bg-white shadow dark:bg-zinc-900' : 'text-zinc-500'}`}
+            className={`min-h-11 rounded-lg text-sm font-semibold ${tab === t ? 'bg-white shadow dark:bg-zinc-900' : 'text-zinc-500'}`}
             onClick={() => setTab(t)}>
             {t === 'one' ? 'One set' : 'Paste a list'}
           </button>

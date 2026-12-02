@@ -185,7 +185,7 @@ function ExtrasCard() {
                 <b>{e.partName}</b>
                 <span className="block text-xs text-zinc-500">{e.colorName}</span>
               </span>
-              <button className="btn-secondary min-h-9 px-3" onClick={() => adjustExtra(e, -1)} aria-label="One less">−</button>
+              <button className="btn-secondary min-h-11 px-3" onClick={() => adjustExtra(e, -1)} aria-label="One less">−</button>
               <span className="w-6 text-center font-bold tabular-nums">{e.qty}</span>
             </li>
           ))}

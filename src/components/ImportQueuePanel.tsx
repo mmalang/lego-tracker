@@ -39,7 +39,7 @@ export function ImportQueuePanel() {
     <section className="card mb-4 space-y-3" aria-label="Adding sets">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Adding sets · {added} of {total}</h2>
-        {!working && !pending && <button className="text-sm font-semibold text-red-600" onClick={() => clearFinished()}>Done</button>}
+        {!working && !pending && <button className="min-h-11 min-w-11 px-2 text-sm font-semibold text-red-600" onClick={() => clearFinished()}>Done</button>}
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
         <i className="block h-full rounded-full bg-red-600 transition-all" style={{ width: `${(added / total) * 100}%` }} />

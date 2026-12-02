@@ -7,7 +7,8 @@ A mobile-first PWA for rebuilding a mixed-up brick collection. Spec: see `SPEC.m
 ```sh
 npm install
 npm run dev      # http://localhost:5173
-npm test         # Vitest (data + backup logic)
+npm test         # Vitest (data, lookup, orders, exports, backup)
+npm run e2e      # build + Playwright journey test on a phone-sized screen
 npm run build    # typecheck + production build with service worker
 ```
 
@@ -38,7 +39,7 @@ One-time setup: on GitHub, **Settings → Pages → Build and deployment → Sou
 - [x] **Step 4** — Find Piece: search by number or name ("2x4 brick"), browse by shape, colour picker, matches across moulds/prints, best-match order (table/building → sorting → rest, then closest to done), +1 with undo, recently found, Extras. Works offline
 - [x] **Step 5** — Missing pieces across all sets (by set / by part, Needed · Ordered · Received totals), orders with split quantities, Received → Installed (adds to found), over-ordered warnings, undo, CSV and BrickLink wanted-list XML (unmapped parts listed), "Complete (missing pieces)" suggestion
 - [x] **Step 6** — Overview tab: dashboard (% rebuilt, sets by status, complete / completed this month, pieces missing, open orders), where things are (tap a location to see its sets; search also matches bins), settings grouped under "Settings & data"
-- [ ] Step 7 — Tests, polish, deploy
+- [x] **Step 7** — End-to-end journey test (runs on every push), acceptance check (`docs/acceptance.md`), 44 px tap targets, dark mode review, speed with 60+ sets, phone home-screen icons
 
 Next release: see [`BACKLOG.md`](BACKLOG.md) (cloud sync and sign-in first).
 

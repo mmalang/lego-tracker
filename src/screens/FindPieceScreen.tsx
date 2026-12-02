@@ -93,7 +93,7 @@ export function FindPieceScreen() {
         )
       ) : view.kind === 'category' ? (
         <>
-          <button className="btn-secondary min-h-10 px-3" onClick={back}>‹ All shapes</button>
+          <button className="btn-secondary min-h-11 px-3" onClick={back}>‹ All shapes</button>
           <h2 className="text-lg font-bold">{categoryNames.get(view.categoryId ?? -1) ?? 'Other parts'}</h2>
           <PieceGrid pieces={inCategory.sort((a, b) => b.remaining - a.remaining || a.name.localeCompare(b.name))}
             onPick={(p) => go({ kind: 'piece', family: p.family, colorId: p.colours.length === 1 ? p.colours[0].colorId : null })} />
@@ -173,7 +173,7 @@ function RecentRow({ recent, pieces, onPick }: { recent: Recent[]; pieces: Map<s
 function BackOnly({ onBack, text }: { onBack: () => void; text: string }) {
   return (
     <section className="space-y-4">
-      <button className="btn-secondary min-h-10 px-3" onClick={onBack}>‹ Back</button>
+      <button className="btn-secondary min-h-11 px-3" onClick={onBack}>‹ Back</button>
       <p className="card text-zinc-500">{text}</p>
     </section>
   )
@@ -232,7 +232,7 @@ function PieceView({ piece, colorId, showOtherColours, colors, data, onBack, onC
 
   return (
     <section className="space-y-4">
-      <button className="btn-secondary min-h-10 px-3" onClick={onBack}>‹ Back</button>
+      <button className="btn-secondary min-h-11 px-3" onClick={onBack}>‹ Back</button>
 
       <div className="flex items-center gap-3">
         <PartImage url={colour?.imageUrl ?? piece.imageUrl} rgb={colorId === null ? undefined : colourRgb} size={88} />
@@ -265,7 +265,7 @@ function PieceView({ piece, colorId, showOtherColours, colors, data, onBack, onC
           <p className="mb-2 text-sm text-zinc-500">Colours this piece isn't used in by any of your sets. Pick one to put it in Extras.</p>
           <div className="flex max-h-72 flex-wrap gap-2 overflow-y-auto">
             {colors.filter((c) => !piece.colours.some((x) => x.colorId === c.id)).map((c) => (
-              <button key={c.id} onClick={() => onColour(c.id)} className="flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm ring-1 ring-zinc-300 dark:ring-zinc-700">
+              <button key={c.id} onClick={() => onColour(c.id)} className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm ring-1 ring-zinc-300 dark:ring-zinc-700">
                 <Swatch rgb={c.rgb} size={18} />{c.name}
               </button>
             ))}
@@ -310,7 +310,7 @@ function PieceView({ piece, colorId, showOtherColours, colors, data, onBack, onC
                 <span className="flex-1 text-sm">
                   {extras ? <>You have <b>{extras}</b> {piece.name}, {colourName} in Extras.</> : <>None in Extras yet.</>}
                 </span>
-                {!!extras && <button className="btn-secondary min-h-10 px-3" onClick={() => toExtras(-1)} aria-label="One less in Extras">−</button>}
+                {!!extras && <button className="btn-secondary min-h-11 px-3" onClick={() => toExtras(-1)} aria-label="One less in Extras">−</button>}
               </div>
               <button className={needed.length ? 'btn-secondary w-full' : 'btn-primary w-full'} onClick={() => toExtras(1)}>+1 to Extras</button>
             </div>

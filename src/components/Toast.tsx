@@ -25,7 +25,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={show}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-20 mx-auto max-w-xl px-3 pb-[env(safe-area-inset-bottom)]">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 z-20 mx-auto max-w-xl px-3 pb-[env(safe-area-inset-bottom)]" style={{ bottom: 'calc(5rem + var(--bottom-bar-h, 0px))' }}>
         {toast && (
           <div key={toast.id} className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-zinc-900 px-4 py-3 text-sm text-white shadow-xl dark:bg-zinc-100 dark:text-zinc-900">
             <span className="flex-1">{toast.text}</span>
@@ -43,3 +43,23 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 }
 
 export const useToast = () => useContext(Ctx)
+
+/**
+ * For screens with their own bar above the tab bar (e.g. the Missing selection bar):
+ * lifts the toast above it so Undo never covers the bar's buttons.
+ */
+export function useBottomBarSpace(ref: React.RefObject<HTMLElement | null>, active: boolean) {
+  useEffect(() => {
+    const root = document.documentElement
+    if (!active || !ref.current) {
+      root.style.removeProperty('--bottom-bar-h')
+      return
+    }
+    const el = ref.current
+    const set = () => root.style.setProperty('--bottom-bar-h', `${el.offsetHeight}px`)
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(el)
+    return () => { ro.disconnect(); root.style.removeProperty('--bottom-bar-h') }
+  }, [ref, active])
+}

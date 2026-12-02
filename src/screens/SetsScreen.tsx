@@ -132,7 +132,7 @@ export function SetsScreen() {
 function Chip({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
   return (
     <button onClick={onClick} aria-pressed={on}
-      className={`min-h-9 shrink-0 whitespace-nowrap rounded-full px-3 font-medium ${on ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800'}`}>
+      className={`min-h-11 shrink-0 whitespace-nowrap rounded-full px-3 font-medium ${on ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800'}`}>
       {label}
     </button>
   )

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, VENDORS, type MissingPiece, type Order, type Vendor } from '../db/schema'
 import {
@@ -8,7 +8,7 @@ import {
 import { buildWantedList, toBrickLinkXml, toCsv } from '../lib/exports'
 import { planInstall, setTargetQty, type InstallGroup } from '../lib/install'
 import { progressOf } from '../db/sets'
-import { useToast } from '../components/Toast'
+import { useBottomBarSpace, useToast } from '../components/Toast'
 import { PartImage, Swatch } from '../components/PartImage'
 
 type View = 'set' | 'part'
@@ -28,6 +28,8 @@ export function MissingScreen() {
   const [sheet, setSheet] = useState<'order' | 'export' | null>(null)
   const [installing, setInstalling] = useState<MissingPiece[] | null>(null)
   const toast = useToast()
+  const barRef = useRef<HTMLDivElement>(null)
+  useBottomBarSpace(barRef, selected.size > 0)
 
   const lines = useMemo(() => (data ? data.lines.filter((l) => matchesFilter(l, filter)) : []), [data, filter])
   if (!data) return null
@@ -78,12 +80,12 @@ export function MissingScreen() {
             <div className="inline-flex rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800">
               {(['set', 'part'] as const).map((v) => (
                 <button key={v} aria-pressed={view === v} onClick={() => setView(v)}
-                  className={`min-h-9 rounded-lg px-3 text-sm font-semibold ${view === v ? 'bg-white shadow dark:bg-zinc-900' : 'text-zinc-500'}`}>
+                  className={`min-h-11 rounded-lg px-3 text-sm font-semibold ${view === v ? 'bg-white shadow dark:bg-zinc-900' : 'text-zinc-500'}`}>
                   By {v}
                 </button>
               ))}
             </div>
-            {filter !== 'all' && <button className="text-sm font-semibold text-red-600" onClick={() => setFilter('all')}>Show all</button>}
+            {filter !== 'all' && <button className="min-h-11 px-2 text-sm font-semibold text-red-600" onClick={() => setFilter('all')}>Show all</button>}
           </div>
           {!lines.length && <p className="card text-sm text-zinc-500">Nothing {filter} right now.</p>}
           {view === 'set' ? (
@@ -95,12 +97,12 @@ export function MissingScreen() {
       )}
 
       {selected.size > 0 && (
-        <div role="toolbar" aria-label="Selected pieces" className="fixed inset-x-0 bottom-16 z-10 mx-auto flex max-w-xl flex-wrap items-center gap-2 border-t border-zinc-200 bg-white/95 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+        <div ref={barRef} role="toolbar" aria-label="Selected pieces" className="fixed inset-x-0 bottom-16 z-10 mx-auto flex max-w-xl flex-wrap items-center gap-2 border-t border-zinc-200 bg-white/95 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
           <span className="flex-1 text-sm font-semibold">{chosen.length} selected</span>
-          <button className="btn-secondary min-h-10 px-3" onClick={clear}>Clear</button>
-          {receivedRows.length > 0 && <button className="btn-secondary min-h-10 px-3" onClick={() => install(receivedRows)}>Installed</button>}
-          {orderedRows.length > 0 && <button className="btn-secondary min-h-10 px-3" onClick={() => receive(orderedRows)}>Received</button>}
-          {canOrder && <button className="btn-primary min-h-10 px-3" onClick={() => setSheet('order')}>Mark ordered…</button>}
+          <button className="btn-secondary min-h-11 px-3" onClick={clear}>Clear</button>
+          {receivedRows.length > 0 && <button className="btn-secondary min-h-11 px-3" onClick={() => install(receivedRows)}>Installed</button>}
+          {orderedRows.length > 0 && <button className="btn-secondary min-h-11 px-3" onClick={() => receive(orderedRows)}>Received</button>}
+          {canOrder && <button className="btn-primary min-h-11 px-3" onClick={() => setSheet('order')}>Mark ordered…</button>}
         </div>
       )}
 
@@ -146,11 +148,17 @@ interface BySetProps {
   onCancel: (r: MissingPiece) => void
 }
 
+const PAGE = 50
+
 function BySet({ lines, orders, selected, toggle, onReceive, onInstall, onCancel }: BySetProps) {
   const [open, setOpen] = useState<string | null>(null)
   const bySet = new Map<string, MissingLine[]>()
   for (const l of lines) (bySet.get(l.set.id) ?? bySet.set(l.set.id, []).get(l.set.id)!).push(l)
   const groups = [...bySet.values()].sort((a, b) => a[0].set.name.localeCompare(b[0].set.name))
+  // With several sets, start folded: one line per set keeps the tab quick with thousands of pieces.
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(groups.length <= 3 ? groups.map((g) => g[0].set.id) : []))
+  const [shown, setShown] = useState<Record<string, number>>({})
+  const flip = (id: string) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   return (
     <div className="space-y-5">
@@ -158,15 +166,22 @@ function BySet({ lines, orders, selected, toggle, onReceive, onInstall, onCancel
         const ids = g.map((l) => l.line.id)
         const all = ids.every((id) => selected.has(id))
         const pieces = g.reduce((n, l) => n + l.shortfall, 0)
+        const setId = g[0].set.id
+        const isOpen = expanded.has(setId)
+        const limit = shown[setId] ?? PAGE
+        const sorted = isOpen ? g.sort((a, b) => b.needed - a.needed || a.line.partName.localeCompare(b.line.partName)) : []
         return (
-          <div key={g[0].set.id}>
+          <div key={setId}>
             <div className="mb-1 flex items-center">
               <Check on={all} onChange={(v) => toggle(ids, v)} label={`Select all from ${g[0].set.name}`} />
-              <span className="flex-1 font-bold">{g[0].set.name}</span>
-              <span className="text-sm text-zinc-500">{pieces} missing</span>
+              <button className="flex min-h-11 flex-1 items-center gap-2 text-left" onClick={() => flip(setId)} aria-expanded={isOpen}>
+                <span className="flex-1 font-bold">{g[0].set.name}</span>
+                <span className="text-sm text-zinc-500">{pieces} missing · {g.length} kinds</span>
+                <span className="text-zinc-400" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+              </button>
             </div>
             <div className="space-y-2">
-              {g.sort((a, b) => b.needed - a.needed || a.line.partName.localeCompare(b.line.partName)).map((l) => (
+              {sorted.slice(0, limit).map((l) => (
                 <div key={l.line.id} className="card p-2">
                   <div className="flex items-center gap-2">
                     <Check on={selected.has(l.line.id)} onChange={(v) => toggle([l.line.id], v)} label={`Select ${l.line.partName}, ${l.line.colorName}`} />
@@ -194,9 +209,9 @@ function BySet({ lines, orders, selected, toggle, onReceive, onInstall, onCancel
                               <b>{r.qty}</b> {r.status.toLowerCase()} · {o?.vendor ?? 'Order'}{o?.orderRef ? ` ${o.orderRef}` : ''}
                               {o && <span className="text-xs text-zinc-500"> · {new Date(o.datePlaced).toLocaleDateString()}</span>}
                             </span>
-                            {r.status === 'Ordered' && <button className="btn-secondary min-h-9 px-3" onClick={() => onReceive(r)}>Received</button>}
-                            <button className="btn-secondary min-h-9 px-3" onClick={() => onInstall(r)}>Installed</button>
-                            <button className="min-h-9 px-2 text-xs font-semibold text-red-600" onClick={() => onCancel(r)}>Remove</button>
+                            {r.status === 'Ordered' && <button className="btn-secondary min-h-11 px-3" onClick={() => onReceive(r)}>Received</button>}
+                            <button className="btn-secondary min-h-11 px-3" onClick={() => onInstall(r)}>Installed</button>
+                            <button className="min-h-11 px-2 text-xs font-semibold text-red-600" onClick={() => onCancel(r)}>Remove</button>
                           </li>
                         )
                       })}
@@ -204,6 +219,11 @@ function BySet({ lines, orders, selected, toggle, onReceive, onInstall, onCancel
                   )}
                 </div>
               ))}
+              {isOpen && sorted.length > limit && (
+                <button className="btn-secondary w-full" onClick={() => setShown({ ...shown, [setId]: limit + PAGE })}>
+                  Show {Math.min(PAGE, sorted.length - limit)} more of {sorted.length - limit}
+                </button>
+              )}
             </div>
           </div>
         )
@@ -213,9 +233,11 @@ function BySet({ lines, orders, selected, toggle, onReceive, onInstall, onCancel
 }
 
 function ByPart({ lines, selected, toggle }: { lines: MissingLine[]; selected: Set<string>; toggle: (ids: string[], on: boolean) => void }) {
+  const [limit, setLimit] = useState(PAGE)
+  const groups = useMemo(() => groupByPart(lines), [lines])
   return (
     <ul className="space-y-2">
-      {groupByPart(lines).map((g) => {
+      {groups.slice(0, limit).map((g) => {
         const ids = g.lines.map((l) => l.line.id)
         return (
           <li key={g.key} className="card flex items-center gap-2 p-2">
@@ -229,6 +251,9 @@ function ByPart({ lines, selected, toggle }: { lines: MissingLine[]; selected: S
           </li>
         )
       })}
+      {groups.length > limit && (
+        <li><button className="btn-secondary w-full" onClick={() => setLimit(limit + PAGE)}>Show {Math.min(PAGE, groups.length - limit)} more of {groups.length - limit}</button></li>
+      )}
     </ul>
   )
 }
@@ -239,7 +264,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
       <div role="dialog" aria-label={title} className="mx-auto max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:bg-zinc-900" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold">{title}</h2>
-          <button className="btn-secondary min-h-9 px-3" onClick={onClose} aria-label="Close">✕</button>
+          <button className="btn-secondary min-h-11 min-w-11 px-3" onClick={onClose} aria-label="Close">✕</button>
         </div>
         {children}
       </div>
