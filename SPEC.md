@@ -35,13 +35,13 @@ The sorting and rebuilding project is expected to take **6–8 months**, so the 
 
 ### 4.1 Must have (MVP)
 **F1. Add a set by set number**
-- User types a set number. The app fetches the set details and full parts inventory from the **Rebrickable API** and stores them locally.
+- User types a set number **or keywords** (e.g. "fire station"). Numbers resolve directly (with a version pick list); keywords use Rebrickable's search on set names and numbers and show the newest 25 matches to pick from. The app then fetches the set details and full parts inventory from the **Rebrickable API** and stores them locally.
 - Manual entry is available if the set isn't found or the user is offline.
 - The set number entry should be forgiving: `10294` should resolve to `10294-1`.
 
 **F2. Collection view**
 - A list or grid of sets with image, name, status chip, location chip and a progress bar (parts found ÷ parts needed).
-- Filter by status, location, owner and theme. Search by name or number.
+- Filter by status, location and theme. Search by name or number.
 - Sort by recently updated, name or % complete.
 
 **F3. Set detail & part checklist**
@@ -152,7 +152,7 @@ Pause for review after steps 1b, 4 and 7.
 ## 10. Decisions (after design review)
 - **Storage:** local-first with JSON export/import for now. Cloud sync (Dexie Cloud + email sign-in) is added as the last step; the schema is made sync-ready from step 1b so no data migration is needed later.
 - **API key protection:** the Rebrickable key is entered in the app and stored only on the device, in a local-only record. It is never written to the source code, the repository, `.env` files that get bundled, backup files or the history log. The settings field is masked and has a "Remove key" button. Automated tests check backups and history never contain it. (When cloud sync arrives, decide whether the key syncs or stays per device.)
-- **Owner tags:** per-set tags (Mom / Son / Shared), one shared collection.
+- **Owner:** removed. One shared collection with no owner field in the app (the stored field is left empty).
 - **Collection size:** about 50–60 sets → bulk add by pasting set numbers moves into the MVP.
 - **Piece allocation order (F4):** Building / on the table → Sorting → others; ties go to the set closest to complete. The user can always pick a different set.
 - **Status:** the app only *suggests* status changes ("All pieces found — mark Complete?"); it never changes status on its own.

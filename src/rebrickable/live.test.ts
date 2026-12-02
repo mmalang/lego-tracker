@@ -13,7 +13,7 @@ declare const process: { env: Record<string, string | undefined> }
 
 const live = process.env.LIVE === '1'
 const client = () => new RebrickableClient({ transport: (u, i) => fetch(u, i), apiKey: process.env.RB_KEY ?? '' })
-const defaults = { owner: 'Shared', location: 'Storage' as const }
+const defaults = { location: 'Storage' as const }
 
 describe.skipIf(!live)('live Rebrickable', () => {
   const c = client()
@@ -22,6 +22,12 @@ describe.skipIf(!live)('live Rebrickable', () => {
     const r = await resolveSetNumber(c, '10294')
     expect(r.kind).toBe('found')
     if (r.kind === 'found') expect(r.set.set_num).toBe('10294-1')
+  }, 60_000)
+
+  it('finds sets by keywords', async () => {
+    const r = await resolveSetNumber(c, 'fire station')
+    expect(r.kind).toBe('choose')
+    if (r.kind === 'choose') console.log(`fire station: ${r.total} matches, first: ${r.options.slice(0, 3).map((o) => `${o.set_num} ${o.name} ${o.year}`).join(' | ')}`)
   }, 60_000)
 
   it('colours carry BrickLink colour ids in the shape the app expects', async () => {

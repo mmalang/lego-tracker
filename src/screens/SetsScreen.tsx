@@ -40,7 +40,6 @@ export function SetsScreen() {
                 <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
                   <span className="rounded-full bg-zinc-100 px-2 py-0.5 dark:bg-zinc-800">{s.status}</span>
                   <span className="rounded-full bg-zinc-100 px-2 py-0.5 dark:bg-zinc-800">{s.location}{s.subLocation ? ` · ${s.subLocation}` : ''}</span>
-                  <span className="rounded-full bg-zinc-100 px-2 py-0.5 dark:bg-zinc-800">{s.owner}</span>
                   {s.source === 'sample' && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-900 dark:bg-sky-950 dark:text-sky-100">Sample</span>}
                 </div>
                 {s.progress.needed > 0 ? (

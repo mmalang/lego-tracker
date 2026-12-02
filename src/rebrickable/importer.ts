@@ -1,10 +1,10 @@
 import { addSet, type NewPart, type NewSet } from '../db/sets'
 import { db } from '../db/schema'
 import { RebrickableError, type RebrickableClient } from './client'
-import type { RbColor, RbInventoryPart, RbPart, RbPartCategory, RbSet, RbSetMinifig, RbTheme } from './types'
+import type { Paged, RbColor, RbInventoryPart, RbPart, RbPartCategory, RbSet, RbSetMinifig, RbTheme } from './types'
 
 export interface SetDefaults {
-  owner: string
+  owner?: string
   location: NewSet['location']
   subLocation?: string
   status?: NewSet['status']
@@ -13,17 +13,33 @@ export interface SetDefaults {
 /** Result of resolving what the user typed ("10294", "10294-1", "ocean liner"). */
 export type Resolution =
   | { kind: 'found'; set: RbSet }
-  | { kind: 'choose'; options: RbSet[] }
+  /** `total` can exceed options.length for keyword searches (only the first page is fetched). */
+  | { kind: 'choose'; options: RbSet[]; total: number; byKeyword: boolean }
   | { kind: 'not-found' }
 
+/** Number of keyword results fetched: one request, newest first. */
+export const KEYWORD_PAGE_SIZE = 25
+
+/** "10294", "10294-1", "6020a", "75192-2": anything without spaces that contains a digit. */
+export function looksLikeSetNumber(input: string): boolean {
+  const q = input.trim()
+  return /^[0-9a-z]+(-\d+)?$/i.test(q) && /\d/.test(q)
+}
+
 /**
- * Forgiving set-number lookup:
+ * Finds what the user typed:
  * - "10294-1" is fetched directly.
  * - "10294" lists every version (10294-1, 10294-2…). One → use it; several → let the user pick.
+ * - Words ("fire station", "titanic") use Rebrickable's search, which matches set names
+ *   and numbers; the newest 25 matches are offered to pick from.
+ * - A number that matches no set falls back to a keyword search.
  */
 export async function resolveSetNumber(client: RebrickableClient, input: string): Promise<Resolution> {
-  const q = input.trim().toLowerCase().replace(/\s+/g, '')
-  if (!q) return { kind: 'not-found' }
+  const raw = input.trim().replace(/\s+/g, ' ')
+  if (!raw) return { kind: 'not-found' }
+  if (!looksLikeSetNumber(raw)) return keywordSearch(client, raw)
+
+  const q = raw.toLowerCase()
   if (/-\d+$/.test(q)) {
     try {
       return { kind: 'found', set: await client.get<RbSet>(`/lego/sets/${encodeURIComponent(q)}/`) }
@@ -35,9 +51,23 @@ export async function resolveSetNumber(client: RebrickableClient, input: string)
   const results = await client.getAll<RbSet>('/lego/sets/', { search: q })
   const versions = results.filter((s) => s.set_num.toLowerCase().startsWith(`${q}-`))
   if (versions.length === 1) return { kind: 'found', set: versions[0] }
-  if (versions.length > 1) return { kind: 'choose', options: versions.sort((a, b) => a.set_num.localeCompare(b.set_num, undefined, { numeric: true })) }
+  if (versions.length > 1)
+    return {
+      kind: 'choose', byKeyword: false, total: versions.length,
+      options: versions.sort((a, b) => a.set_num.localeCompare(b.set_num, undefined, { numeric: true })),
+    }
   // Search can miss; try the common "-1" form directly before giving up.
-  return resolveSetNumber(client, `${q}-1`)
+  const direct = await resolveSetNumber(client, `${q}-1`)
+  if (direct.kind !== 'not-found') return direct
+  // Maybe it's part of a name or a number written differently.
+  return results.length ? { kind: 'choose', byKeyword: true, total: results.length, options: results.slice(0, KEYWORD_PAGE_SIZE) } : direct
+}
+
+async function keywordSearch(client: RebrickableClient, words: string): Promise<Resolution> {
+  const page = await client.get<Paged<RbSet>>('/lego/sets/', { search: words, page_size: KEYWORD_PAGE_SIZE, ordering: '-year' })
+  if (page.count === 0) return { kind: 'not-found' }
+  if (page.count === 1) return { kind: 'found', set: page.results[0] }
+  return { kind: 'choose', byKeyword: true, total: page.count, options: page.results }
 }
 
 /** Colours and part categories: fetched once, then served from the cache. */
@@ -167,7 +197,7 @@ export async function fetchSetForImport(
       year: rbSet.year,
       imageUrl: rbSet.set_img_url,
       numParts: rbSet.num_parts,
-      owner: defaults.owner,
+      owner: defaults.owner ?? '',
       status: defaults.status ?? 'Not started',
       location: defaults.location,
       subLocation: defaults.subLocation ?? '',

@@ -4,13 +4,13 @@ import { addSet } from '../db/sets'
 import { sampleSet } from '../db/fixtures'
 import { RebrickableClient, RebrickableError, buildUrl, throttleWaitSeconds, type Transport } from './client'
 import { sampleTransport } from './sample'
-import { fetchSetForImport, importSet, resolveSetNumber, familyKeys } from './importer'
+import { fetchSetForImport, importSet, resolveSetNumber, familyKeys, looksLikeSetNumber } from './importer'
 import { confirmItem, enqueue, getQueue, parseSetList, runQueue, THROTTLE_PAUSE_MS } from './bulk'
 import type { RbPart } from './types'
 
 const noSleep = () => Promise.resolve()
 const sampleClient = () => new RebrickableClient({ transport: sampleTransport, apiKey: 'k', minIntervalMs: 0, sleep: noSleep })
-const defaults = { owner: 'Shared', location: 'Storage' as const }
+const defaults = { location: 'Storage' as const }
 
 beforeEach(async () => {
   await Promise.all([...DATA_TABLES, 'apiCache'].map((t) => db.table(t).clear()))
@@ -133,6 +133,22 @@ describe('resolveSetNumber', () => {
     const r = await resolveSetNumber(c, '90006-2')
     expect(r.kind === 'found' && r.set.name).toMatch(/re-release/)
   })
+  it('searches by keywords and offers the matches, newest first', async () => {
+    const r = await resolveSetNumber(c, 'garden shed')
+    expect(r.kind).toBe('choose')
+    if (r.kind === 'choose') {
+      expect(r.byKeyword).toBe(true)
+      expect(r.options.map((o) => o.set_num)).toEqual(['90006-2', '90006-1'])
+    }
+  })
+  it('goes straight to the set when only one name matches', async () => {
+    const r = await resolveSetNumber(c, 'lighthouse')
+    expect(r.kind === 'found' && r.set.set_num).toBe('90001-1')
+  })
+  it('tells numbers from words', () => {
+    expect(['10294', '10294-1', '6020a', '75192-2'].every(looksLikeSetNumber)).toBe(true)
+    expect(['fire station', 'titanic', 'x-wing', ''].some(looksLikeSetNumber)).toBe(false)
+  })
   it('reports a set that does not exist', async () => {
     expect((await resolveSetNumber(c, '12345')).kind).toBe('not-found')
   })
@@ -174,9 +190,9 @@ describe('fetchSetForImport', () => {
     const c = sampleClient()
     const r = await resolveSetNumber(c, '90002')
     if (r.kind !== 'found') throw new Error()
-    const id = await importSet(c, r.set, { owner: 'Son', location: 'Display', subLocation: 'Shelf' })
+    const id = await importSet(c, r.set, { location: 'Display', subLocation: 'Shelf' })
     const s = await db.sets.get(id)
-    expect(s).toMatchObject({ setNum: '90002-1', theme: 'Sample Castle', owner: 'Son', location: 'Display', subLocation: 'Shelf', status: 'Not started' })
+    expect(s).toMatchObject({ setNum: '90002-1', theme: 'Sample Castle', location: 'Display', subLocation: 'Shelf', status: 'Not started' })
     expect(await db.parts.where('setId').equals(id).count()).toBe(6)
     expect(await db.parts.where('family').equals('3069').count()).toBe(1)
   })

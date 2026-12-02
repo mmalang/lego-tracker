@@ -136,7 +136,11 @@ export const sampleTransport: Transport = async (url) => {
   }
   if (path === '/lego/sets/') {
     const q = (u.searchParams.get('search') ?? '').toLowerCase()
-    return json(paged(SAMPLE_SETS.map((s) => s.set).filter((s) => s.set_num.includes(q) || s.name.toLowerCase().includes(q))))
+    const words = q.split(/\s+/).filter(Boolean)
+    let hits = SAMPLE_SETS.map((s) => s.set).filter((s) => words.every((w) => s.set_num.includes(w) || s.name.toLowerCase().includes(w)))
+    if (u.searchParams.get('ordering') === '-year') hits = [...hits].sort((a, b) => b.year - a.year)
+    const size = Number(u.searchParams.get('page_size') ?? 100)
+    return json({ count: hits.length, next: null, previous: null, results: hits.slice(0, size) })
   }
   if ((m = path.match(/^\/lego\/sets\/([^/]+)\/$/))) {
     const s = SAMPLE_SETS.find((x) => x.set.set_num === m![1])

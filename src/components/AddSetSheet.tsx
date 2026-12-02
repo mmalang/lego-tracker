@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { SET_LOCATIONS, type SetLocation } from '../db/schema'
 import { addSet } from '../db/sets'
-import { getSetting } from '../db/meta'
 import { getClient, type ClientChoice } from '../rebrickable'
 import { importSet, resolveSetNumber, type Resolution } from '../rebrickable/importer'
 import { enqueue, parseSetList, runQueue } from '../rebrickable/bulk'
@@ -14,14 +12,12 @@ type Tab = 'one' | 'list'
 export function AddSetSheet({ onDone }: { onDone: () => void }) {
   const [tab, setTab] = useState<Tab>('one')
   const [choice, setChoice] = useState<ClientChoice | null>(null)
-  const owners = useLiveQuery(() => getSetting('ownerTags')) ?? []
-  const [owner, setOwner] = useState('')
   const [location, setLocation] = useState<SetLocation>('Storage')
 
   useEffect(() => {
     getClient().then(setChoice)
   }, [])
-  const defaults = { owner: owner || owners[owners.length - 1] || 'Shared', location }
+  const defaults = { location }
   const source = choice?.mode === 'sample' ? 'sample' : 'rebrickable'
 
   return (
@@ -45,13 +41,9 @@ export function AddSetSheet({ onDone }: { onDone: () => void }) {
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <select className="input" aria-label="Owner" value={owner} onChange={(e) => setOwner(e.target.value)}>
-          <option value="">Owner: {owners[owners.length - 1] ?? 'Shared'}</option>
-          {owners.map((o) => <option key={o} value={o}>Owner: {o}</option>)}
-        </select>
+      <div>
         <select className="input" aria-label="Location" value={location} onChange={(e) => setLocation(e.target.value as SetLocation)}>
-          {SET_LOCATIONS.map((l) => <option key={l} value={l}>{l}</option>)}
+          {SET_LOCATIONS.map((l) => <option key={l} value={l}>Location: {l}</option>)}
         </select>
       </div>
       {choice && tab === 'one' && <OneSet choice={choice} defaults={defaults} source={source} onDone={onDone} />}
@@ -62,7 +54,7 @@ export function AddSetSheet({ onDone }: { onDone: () => void }) {
 
 interface PaneProps {
   choice: ClientChoice
-  defaults: { owner: string; location: SetLocation }
+  defaults: { location: SetLocation }
   source: 'sample' | 'rebrickable'
   onDone: () => void
 }
@@ -105,7 +97,7 @@ function OneSet({ choice, defaults, source, onDone }: PaneProps) {
   return (
     <div className="space-y-3">
       <form onSubmit={lookUp} className="flex gap-2">
-        <input className="input" inputMode="search" autoFocus placeholder="Set number, e.g. 10294"
+        <input className="input" inputMode="search" autoFocus placeholder="Set number or name, e.g. 10294 or fire station"
           value={input} onChange={(e) => setInput(e.target.value)} aria-label="Set number" />
         <button className="btn-primary" type="submit" disabled={!input.trim() || !!busy}>Look up</button>
       </form>
@@ -114,11 +106,23 @@ function OneSet({ choice, defaults, source, onDone }: PaneProps) {
       {result?.kind === 'found' && <SetChoice set={result.set} onAdd={add} disabled={!!busy} />}
       {result?.kind === 'choose' && (
         <div className="space-y-2">
-          <p className="text-sm text-zinc-500">This number has {result.options.length} versions. Which one is yours?</p>
+          <p className="text-sm text-zinc-500">
+            {result.byKeyword
+              ? result.total > result.options.length
+                ? `${result.total} sets match. Showing the newest ${result.options.length}. Add more words or use the set number to narrow it down.`
+                : `${result.total} sets match. Which one is yours?`
+              : `This number has ${result.options.length} versions. Which one is yours?`}
+          </p>
           {result.options.map((s) => <SetChoice key={s.set_num} set={s} onAdd={add} disabled={!!busy} />)}
         </div>
       )}
-      {result?.kind === 'not-found' && <p className="text-sm">No set <b>{input}</b> on Rebrickable.</p>}
+      {result?.kind === 'not-found' && (
+        <p className="text-sm">
+          {choice.mode === 'sample'
+            ? <>Nothing matches <b>{input}</b> in the sample sets. You're in sample mode: save your Rebrickable key under <b>More</b> to search real sets.</>
+            : <>No set matches <b>{input}</b> on Rebrickable.</>}
+        </p>
+      )}
       {(result?.kind === 'not-found' || error) && (
         <button className="btn-secondary w-full" onClick={() => setManual(true)}>Enter it by hand instead</button>
       )}
@@ -165,7 +169,7 @@ function PasteList({ choice, defaults, source, onDone }: PaneProps) {
 }
 
 function ManualForm({ initial, defaults, onDone, onCancel }: {
-  initial: string; defaults: { owner: string; location: SetLocation }; onDone: () => void; onCancel: () => void
+  initial: string; defaults: { location: SetLocation }; onDone: () => void; onCancel: () => void
 }) {
   const [setNum, setSetNum] = useState(initial)
   const [name, setName] = useState('')
@@ -174,7 +178,7 @@ function ManualForm({ initial, defaults, onDone, onCancel }: {
     const num = setNum.trim()
     await addSet({
       setNum: /-\d+$/.test(num) ? num : `${num}-1`, name: name.trim() || num, theme: '', year: null, imageUrl: null,
-      numParts: 0, owner: defaults.owner, status: 'Not started', location: defaults.location, subLocation: '', notes: '', source: 'manual',
+      numParts: 0, owner: '', status: 'Not started', location: defaults.location, subLocation: '', notes: '', source: 'manual',
     })
     onDone()
   }

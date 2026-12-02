@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, DATA_TABLES } from '../db/schema'
 import { downloadBackup, importBackupText, parseBackup, BackupError } from '../db/backup'
-import { getAllSettings, setSetting } from '../db/meta'
+import { getAllSettings } from '../db/meta'
 import { getApiKey, maskKey, removeApiKey, setApiKey } from '../db/secrets'
 import { activeSets, deleteSet, deletedSets, restoreSet, RECENTLY_DELETED_DAYS } from '../db/sets'
 
@@ -62,16 +62,6 @@ export function MoreScreen() {
         <p className="text-xs text-zinc-500">
           Storage: {settings.persistGranted ? 'persistent (protected from automatic clearing)' : 'not persistent — the browser may clear it; back up regularly'}
         </p>
-      </div>
-
-      {/* keyed so the uncontrolled inputs refresh after a restore */}
-      <div key={settings.ownerTags.join()} className="card space-y-3">
-        <h2 className="text-lg font-semibold">Settings</h2>
-        <label className="block text-sm">
-          Owner tags (comma-separated)
-          <input className="input mt-1" defaultValue={settings.ownerTags.join(', ')}
-            onBlur={(e) => setSetting('ownerTags', e.target.value.split(',').map((s) => s.trim()).filter(Boolean))} />
-        </label>
       </div>
 
       <ApiKeyCard />
