@@ -6,9 +6,10 @@ import { getAllSettings } from '../db/meta'
 import { getApiKey, maskKey, removeApiKey, setApiKey } from '../db/secrets'
 import { adjustExtra } from '../db/extras'
 import { PartImage } from '../components/PartImage'
+import { DashboardCards } from '../components/DashboardCards'
 import { activeSets, deleteSet, deletedSets, restoreSet, RECENTLY_DELETED_DAYS } from '../db/sets'
 
-export function MoreScreen() {
+export function MoreScreen({ onShowLocation, onShowMissing }: { onShowLocation: (location: string) => void; onShowMissing: () => void }) {
   const settings = useLiveQuery(() => getAllSettings())
   const counts = useLiveQuery(async () => ({ sets: await db.sets.count(), history: await db.history.count() }))
   const fileRef = useRef<HTMLInputElement>(null)
@@ -49,7 +50,10 @@ export function MoreScreen() {
   if (!settings) return null
   return (
     <section className="space-y-4">
-      <h1 className="text-2xl font-bold">More</h1>
+      <h1 className="text-2xl font-bold">Overview</h1>
+      <DashboardCards onShowLocation={onShowLocation} onShowMissing={onShowMissing} />
+
+      <h2 className="pt-4 text-lg font-bold">Settings &amp; data</h2>
 
       <div className="card space-y-3">
         <h2 className="text-lg font-semibold">Backup</h2>

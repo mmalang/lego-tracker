@@ -5,6 +5,7 @@ import { ToastProvider } from './components/Toast'
 import { requestPersistentStorage } from './db/backup'
 import { setSetting } from './db/meta'
 import { purgeDeletedSets } from './db/sets'
+import { db } from './db/schema'
 import { getQueue, runQueue } from './rebrickable/bulk'
 import { getClient } from './rebrickable'
 import { SetsScreen } from './screens/SetsScreen'
@@ -30,7 +31,16 @@ export default function App() {
         {tab === 'sets' && <SetsScreen />}
         {tab === 'find' && <FindPieceScreen />}
         {tab === 'missing' && <MissingScreen />}
-        {tab === 'more' && <MoreScreen />}
+        {tab === 'more' && (
+          <MoreScreen
+            onShowLocation={async (location) => {
+              const cur = (await db.meta.get('collectionFilter'))?.value as Record<string, unknown> | undefined
+              await db.meta.put({ key: 'collectionFilter', value: { ...cur, location, status: null, theme: null, query: '' } })
+              setTab('sets')
+            }}
+            onShowMissing={() => setTab('missing')}
+          />
+        )}
       </main>
       <TabBar active={tab} onChange={setTab} />
     </div>

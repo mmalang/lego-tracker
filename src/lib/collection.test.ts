@@ -17,6 +17,7 @@ describe('filterSets', () => {
     expect(filterSets(rows, { ...EMPTY_FILTER, query: 'fire' }).map((r) => r.name)).toEqual(['Fire Station'])
     expect(filterSets(rows, { ...EMPTY_FILTER, query: '10294' }).map((r) => r.name)).toEqual(['Titanic'])
     expect(filterSets(rows, { ...EMPTY_FILTER, query: 'fire titanic' })).toHaveLength(0)
+    expect(filterSets(rows, { ...EMPTY_FILTER, query: 'bin 3' }).map((r) => r.name).sort()).toEqual(['Fire Station', 'Titanic', 'Treehouse']) // fixture sub-location is "Bin 3"
   })
   it('filters by status, location and theme', () => {
     expect(filterSets(rows, { ...EMPTY_FILTER, location: 'Display' }).map((r) => r.name)).toEqual(['Titanic'])

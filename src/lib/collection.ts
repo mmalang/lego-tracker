@@ -20,7 +20,7 @@ export function filterSets(rows: SetRow[], f: CollectionFilter): SetRow[] {
   const words = f.query.toLowerCase().split(/\s+/).filter(Boolean)
   const out = rows.filter(
     (s) =>
-      words.every((w) => s.name.toLowerCase().includes(w) || s.setNum.toLowerCase().includes(w)) &&
+      words.every((w) => s.name.toLowerCase().includes(w) || s.setNum.toLowerCase().includes(w) || s.subLocation.toLowerCase().includes(w)) &&
       (!f.status || s.status === f.status) &&
       (!f.location || s.location === f.location) &&
       (!f.theme || s.theme === f.theme),

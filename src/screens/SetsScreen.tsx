@@ -52,7 +52,7 @@ export function SetsScreen() {
       {rows.length > 0 && (
         <div className="mb-3 space-y-2">
           <div className="flex gap-2">
-            <input className="input" type="search" placeholder="Search name or number" aria-label="Search sets"
+            <input className="input" type="search" placeholder="Search sets or bins" aria-label="Search sets"
               value={filter.query} onChange={(e) => save({ query: e.target.value })} />
             <button className={`btn-secondary ${active ? 'ring-2 ring-red-600' : ''}`} onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>
               Filters{active ? ` · ${active}` : ''}

@@ -4,7 +4,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'sets', label: 'Sets', icon: 'M4 7h16v12H4zM7 4h3v3H7zm7 0h3v3h-3z' },
   { id: 'find', label: 'Find Piece', icon: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4.35-4.35' },
   { id: 'missing', label: 'Missing', icon: 'M12 8v5m0 3h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z' },
-  { id: 'more', label: 'More', icon: 'M5 12h.01M12 12h.01M19 12h.01' },
+  { id: 'more', label: 'Overview', icon: 'M4 20V10m6 10V4m6 16v-7m4 7H2' },
 ]
 
 export function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void }) {

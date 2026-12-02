@@ -69,7 +69,7 @@ The sorting and rebuilding project is expected to take **6–8 months**, so the 
 **F7. History**
 - Every change is written to ActivityLog.
 - Per-set timeline on the set detail screen.
-- Global "Recent activity" feed.
+- ~~Global "Recent activity" feed.~~ Moved to `BACKLOG.md`.
 
 **F8. Data safety**
 - All data is stored locally (IndexedDB) so the app works offline.
@@ -82,7 +82,7 @@ The sorting and rebuilding project is expected to take **6–8 months**, so the 
 - Backup/restore and "clear all data" (with confirmation).
 
 ### 4.2 Should have (after MVP)
-- Dashboard: overall % rebuilt, sets complete this month, pieces still missing, open orders.
+- **Dashboard (moved into this release, step 6):** overall % rebuilt, sets complete this month, pieces still missing, open orders.
 - Photo per set (taken with the phone camera) showing the actual build or storage bin.
 - Bulk add sets by pasting a list of set numbers.
 - Sync with the user's Rebrickable collection (import their set list).
@@ -136,9 +136,10 @@ Keep a compound index on SetPart `[partNum+colorId]` and on `partNum` so the loo
 3. Collection view + shape-grouped checklist (F2, F3), sticker toggle, status suggestions, offline images.
 4. Find Piece (F4): shape grid, part families, allocation order, Extras.
 5. Missing pieces + orders + exports (F5): split quantities, reconciliation, CSV + BrickLink XML.
-6. Location, history and settings (F6, F7, F9).
+6. Location summary, **dashboard**, settings tidy-up (F6, F9). The global "Recent activity" feed is moved to the backlog; per-set history stays.
 7. Tests, polish and deploy.
-8. Cloud sync (Dexie Cloud) + email sign-in.
+
+Cloud sync (Dexie Cloud) + email sign-in is **out of this release**: see `BACKLOG.md`.
 
 Pause for review after steps 1b, 4 and 7.
 
@@ -149,7 +150,7 @@ Pause for review after steps 1b, 4 and 7.
 - Is it okay to sign up for a free Rebrickable account for the API key?
 
 ## 10. Decisions (after design review)
-- **Storage:** local-first with JSON export/import for now. Cloud sync (Dexie Cloud + email sign-in) is added as the last step; the schema is made sync-ready from step 1b so no data migration is needed later.
+- **Storage:** local-first with JSON export/import in this release. Cloud sync (Dexie Cloud + email sign-in) is in `BACKLOG.md` for the next release; the schema is already sync-ready so no data migration is needed.
 - **API key protection:** the Rebrickable key is entered in the app and stored only on the device, in a local-only record. It is never written to the source code, the repository, `.env` files that get bundled, backup files or the history log. The settings field is masked and has a "Remove key" button. Automated tests check backups and history never contain it. (When cloud sync arrives, decide whether the key syncs or stays per device.)
 - **Owner:** removed. One shared collection with no owner field in the app (the stored field is left empty).
 - **Collection size:** about 50–60 sets → bulk add by pasting set numbers moves into the MVP.
