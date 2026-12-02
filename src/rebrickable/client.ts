@@ -111,8 +111,7 @@ export class RebrickableClient {
         this.intervalMs = Math.min(RebrickableClient.MAX_INTERVAL_MS, Math.max(2000, this.intervalMs * 2))
       }
       if (res.status === 429 && attempt < this.opts.maxRetries) {
-        const retryAfter = Number(res.headers.get('Retry-After'))
-        await this.opts.sleep(retryAfter > 0 ? retryAfter * 1000 : 2000 * 2 ** attempt)
+        await this.opts.sleep((await throttleWaitSeconds(res)) * 1000 || 2000 * 2 ** attempt)
         continue
       }
       if (res.status === 401 || res.status === 403)
@@ -121,6 +120,23 @@ export class RebrickableClient {
       if (res.status === 429) throw new RebrickableError('Rebrickable is limiting requests right now. Tap Try again in a few minutes.', 429)
       throw new RebrickableError(`Rebrickable error (${res.status}).`, res.status)
     }
+  }
+}
+
+/**
+ * How long Rebrickable asked us to wait. It says so in the body
+ * ("Request was throttled. Expected available in 2 seconds.") and may
+ * also send a Retry-After header. Returns 0 if neither is present.
+ */
+export async function throttleWaitSeconds(res: Response): Promise<number> {
+  const header = Number(res.headers.get('Retry-After'))
+  if (header > 0) return header
+  try {
+    const body = (await res.clone().json()) as { detail?: string }
+    const m = body.detail?.match(/available in (\d+) second/i)
+    return m ? Number(m[1]) + 1 : 0
+  } catch {
+    return 0
   }
 }
 

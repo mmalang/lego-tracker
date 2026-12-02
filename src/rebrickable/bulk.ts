@@ -2,7 +2,7 @@ import { db } from '../db/schema'
 import { newId } from '../db/id'
 import { activeSets } from '../db/sets'
 import { importSet, resolveSetNumber, type SetDefaults } from './importer'
-import type { RebrickableClient } from './client'
+import { RebrickableError, type RebrickableClient } from './client'
 import type { RbSet } from './types'
 import type { NewSet } from '../db/sets'
 
@@ -21,7 +21,15 @@ export interface ImportQueue {
   defaults: SetDefaults
   source: NewSet['source']
   items: QueueItem[]
+  /**
+   * Set when Rebrickable keeps throttling. Nothing is sent before this time:
+   * Rebrickable bans IP addresses that keep calling after 429 responses.
+   */
+  pausedUntil?: number
 }
+
+/** How long the list waits after Rebrickable refuses repeatedly. */
+export const THROTTLE_PAUSE_MS = 15 * 60 * 1000
 
 const KEY = 'importQueue'
 
@@ -79,6 +87,12 @@ export async function skipItem(id: string): Promise<void> {
   await saveQueue(q.items.length ? q : null)
 }
 
+/** Clears a throttle pause once its time has passed (or when the user insists after it). */
+export async function clearPause(): Promise<void> {
+  const q = await getQueue()
+  if (q?.pausedUntil) await saveQueue({ ...q, pausedUntil: undefined })
+}
+
 export async function clearFinished(): Promise<void> {
   const q = await getQueue()
   if (!q) return
@@ -101,6 +115,7 @@ export function runQueue(client: RebrickableClient): Promise<void> {
         const q = await getQueue()
         const item = q?.items.find((i) => i.status === 'pending' || i.status === 'working')
         if (!q || !item) return
+        if (q.pausedUntil && Date.now() < q.pausedUntil) return
         await updateItem(item.id, { status: 'working' })
         try {
           const r = await resolveSetNumber(client, item.input)
@@ -117,6 +132,14 @@ export function runQueue(client: RebrickableClient): Promise<void> {
             await updateItem(item.id, { status: 'added', setId, message: `${r.set.set_num} ${r.set.name}` })
           }
         } catch (e) {
+          if (e instanceof RebrickableError && e.status === 429) {
+            // Stop the whole list, not just this set: carrying on would keep
+            // calling a server that has asked us to stop.
+            await updateItem(item.id, { status: 'pending' })
+            const cur = await getQueue()
+            if (cur) await saveQueue({ ...cur, pausedUntil: Date.now() + THROTTLE_PAUSE_MS })
+            return
+          }
           await updateItem(item.id, { status: 'error', message: e instanceof Error ? e.message : String(e) })
         }
       }

@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, DATA_TABLES } from '../db/schema'
 import { addSet } from '../db/sets'
 import { sampleSet } from '../db/fixtures'
-import { RebrickableClient, RebrickableError, buildUrl, type Transport } from './client'
+import { RebrickableClient, RebrickableError, buildUrl, throttleWaitSeconds, type Transport } from './client'
 import { sampleTransport } from './sample'
 import { fetchSetForImport, importSet, resolveSetNumber, familyKeys } from './importer'
-import { confirmItem, enqueue, getQueue, parseSetList, runQueue } from './bulk'
+import { confirmItem, enqueue, getQueue, parseSetList, runQueue, THROTTLE_PAUSE_MS } from './bulk'
 import type { RbPart } from './types'
 
 const noSleep = () => Promise.resolve()
@@ -87,6 +87,13 @@ describe('RebrickableClient', () => {
     const c = new RebrickableClient({ transport: t, apiKey: 'k', minIntervalMs: 1100, maxRetries: 6, sleep: noSleep })
     await expect(c.get('/lego/colors/')).rejects.toThrow(/limiting requests/)
     expect(c.currentIntervalMs).toBe(10_000)
+  })
+
+  it("reads the wait time from Rebrickable's throttle message", async () => {
+    const res = new Response(JSON.stringify({ detail: 'Request was throttled. Expected available in 2 seconds.' }), { status: 429 })
+    expect(await throttleWaitSeconds(res)).toBe(3)
+    expect(await throttleWaitSeconds(new Response('{}', { status: 429, headers: { 'Retry-After': '5' } }))).toBe(5)
+    expect(await throttleWaitSeconds(new Response('not json', { status: 429 }))).toBe(0)
   })
 
   it('explains a rejected key', async () => {
@@ -232,6 +239,22 @@ describe('bulk add', () => {
     await db.meta.put({ key: 'importQueue', value: q })
     await runQueue(sampleClient())
     expect((await getQueue())!.items.every((i) => i.status === 'added')).toBe(true)
+  })
+
+  it('pauses the whole list when Rebrickable keeps throttling, instead of moving on', async () => {
+    const calls: string[] = []
+    const t: Transport = async (url) => { calls.push(url); return new Response(JSON.stringify({ detail: 'Request was throttled. Expected available in 1 seconds.' }), { status: 429 }) }
+    await enqueue(['90003', '90004'], defaults, 'sample')
+    await runQueue(new RebrickableClient({ transport: t, apiKey: 'k', minIntervalMs: 0, maxRetries: 2, sleep: noSleep }))
+    const q = (await getQueue())!
+    expect(q.items.map((i) => i.status)).toEqual(['pending', 'pending'])
+    expect(q.pausedUntil! - Date.now()).toBeGreaterThan(THROTTLE_PAUSE_MS - 5000)
+    expect(calls).toHaveLength(3) // one request plus two retries, then stop: nothing for the second set
+
+    // Still paused: running again sends nothing.
+    await runQueue(sampleClient())
+    expect(calls).toHaveLength(3)
+    expect((await getQueue())!.items.every((i) => i.status === 'pending')).toBe(true)
   })
 
   it('records an error and carries on with the rest', async () => {

@@ -100,3 +100,21 @@ Spec changes this implies:
 7. Tests, polish, deploy
 
 Review pauses: after 1b, 4 and 7.
+
+## E. Rebrickable API terms (read 2 Dec 2026 from rebrickable.com/api/v3/docs/)
+- Average of **one request per second**, small bursts allowed. Over that: HTTP 429 with a body like "Request was throttled. Expected available in 2 seconds."
+- Ignoring 429s can get the **IP address banned for 1–2 days, or permanently**.
+- Bulk lists of all sets/parts must come from the CSV **Downloads**, not the API.
+- Notice on the page: the API is **"currently severely overloaded"**, new apps may be prevented, and CSV files are preferred where possible.
+- Batch part lookups (`/lego/parts/?part_nums=…&inc_part_details=1`) instead of one call per part. `print_of` only appears with `inc_part_details=1`.
+- Key goes in the `Authorization: key …` header (what the app does). CORS headers are sent, so a browser app can call it directly.
+- The Terms and Downloads pages could not be read from the build environment (behind a browser check). Owner to review the Terms page.
+
+How the app complies:
+- One request at a time, ≥ 1.1 s apart; after any 429 the gap doubles for the rest of the session (max 10 s).
+- Waits as long as the 429 message says before retrying (max 4 retries).
+- If throttling continues, the **whole bulk list pauses for 15 minutes** instead of moving on to the next set, and resumes by itself.
+- Every response is cached; part details are cached per part, so most sets need only 3–5 requests. A collection of ~60 sets is roughly 300 requests, once.
+- Only the owner's own sets are fetched; no bulk catalogue download through the API.
+
+Fallback if Rebrickable blocks new API apps: a one-time script run on a computer that reads the CSV downloads and writes a file in the app's backup format, which the app imports.

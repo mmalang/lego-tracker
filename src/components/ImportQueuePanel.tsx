@@ -1,15 +1,33 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
-import { clearFinished, confirmItem, runQueue, skipItem, type ImportQueue, type QueueItem } from '../rebrickable/bulk'
+import { useEffect, useState } from 'react'
+import { clearFinished, clearPause, confirmItem, runQueue, skipItem, type ImportQueue, type QueueItem } from '../rebrickable/bulk'
 import { getClient } from '../rebrickable'
 
 async function resume() {
+  const q = await getQueue()
+  if (q?.pausedUntil && Date.now() >= q.pausedUntil) await clearPause()
   runQueue((await getClient()).client)
+}
+
+async function getQueue() {
+  return (await db.meta.get('importQueue'))?.value as ImportQueue | undefined
 }
 
 /** Progress of a pasted list, and the items that need a decision. */
 export function ImportQueuePanel() {
-  const q = useLiveQuery(async () => (await db.meta.get('importQueue'))?.value as ImportQueue | undefined)
+  const q = useLiveQuery(getQueue)
+  const [now, setNow] = useState(Date.now())
+  const paused = !!q?.pausedUntil && now < q.pausedUntil
+  // While paused, tick every 30 s and carry on by itself when the time is up.
+  useEffect(() => {
+    if (!q?.pausedUntil) return
+    const t = setInterval(() => {
+      setNow(Date.now())
+      if (Date.now() >= q.pausedUntil!) resume()
+    }, 30_000)
+    return () => clearInterval(t)
+  }, [q?.pausedUntil])
   if (!q?.items.length) return null
   const total = q.items.length
   const added = q.items.filter((i) => i.status === 'added').length
@@ -27,7 +45,14 @@ export function ImportQueuePanel() {
         <i className="block h-full rounded-full bg-red-600 transition-all" style={{ width: `${(added / total) * 100}%` }} />
       </div>
       {working && <p role="status" className="text-sm text-zinc-500">Downloading {working.input}… {pending ? `${pending} more waiting` : ''}</p>}
-      {!working && pending > 0 && (
+      {paused && (
+        <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+          Rebrickable asked the app to slow down, so the list is paused until{' '}
+          <b>{new Date(q.pausedUntil!).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</b> and will carry on by itself.
+          Everything already added is saved.
+        </p>
+      )}
+      {!working && !paused && pending > 0 && (
         <button className="btn-secondary w-full" onClick={resume}>Continue ({pending} waiting)</button>
       )}
       {attention.length > 0 && (
