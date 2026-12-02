@@ -81,6 +81,8 @@ export interface MissingPiece {
   orderId: string | null
   notes: string
   updatedAt: number
+  receivedAt?: number | null
+  installedAt?: number | null
 }
 
 export interface Order {

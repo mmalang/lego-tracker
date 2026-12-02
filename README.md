@@ -36,7 +36,7 @@ One-time setup: on GitHub, **Settings → Pages → Build and deployment → Sou
 - [x] **Step 2** — Rebrickable client (rate limit, retries, cache), forgiving set lookup with version pick list, minifig parts, BrickLink ids, part families, stickers, bulk add with resume. Runs on made-up sample data until an API key is saved
 - [x] **Step 3** — Sets list with search, location chips, status/theme filters and sort; set checklist grouped by shape (or colour) with tap-to-add, +/− stepper, exact counts, undo, Mark all found, status suggestion, spares/stickers toggles, history tab, save pictures for offline
 - [x] **Step 4** — Find Piece: search by number or name ("2x4 brick"), browse by shape, colour picker, matches across moulds/prints, best-match order (table/building → sorting → rest, then closest to done), +1 with undo, recently found, Extras. Works offline
-- [ ] Step 5 — Missing pieces, orders, CSV / BrickLink XML (F5)
+- [x] **Step 5** — Missing pieces across all sets (by set / by part, Needed · Ordered · Received totals), orders with split quantities, Received → Installed (adds to found), over-ordered warnings, undo, CSV and BrickLink wanted-list XML (unmapped parts listed), "Complete (missing pieces)" suggestion
 - [ ] Step 6 — Location, history, settings (F6, F7, F9)
 - [ ] Step 7 — Tests, polish, deploy
 - [ ] Step 8 — Cloud sync (Dexie Cloud) + sign-in

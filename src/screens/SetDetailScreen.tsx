@@ -15,6 +15,10 @@ const DEFAULT_PREFS: Prefs = { mode: 'shape', showSpares: false, showStickers: f
 export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () => void }) {
   const set = useLiveQuery(() => db.sets.get(setId), [setId])
   const parts = useLiveQuery(() => db.parts.where('setId').equals(setId).toArray(), [setId])
+  const onOrder = useLiveQuery(async () => {
+    const rows = await db.missing.where('setId').equals(setId).toArray()
+    return rows.filter((r) => r.status === 'Ordered' || r.status === 'Received').reduce((n, r) => n + r.qty, 0)
+  }, [setId])
   const prefs = useLiveQuery(async () => ({ ...DEFAULT_PREFS, ...((await db.meta.get(PREFS_KEY))?.value as Partial<Prefs> | undefined) }))
   const { categoryNames } = useCatalog()
   const [tab, setTab] = useState<'parts' | 'history'>('parts')
@@ -38,7 +42,7 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
 
   const progress = progressOf(parts)
   const pct = Math.round(progress.pct * 100)
-  const suggestion = suggestStatus(set.status, progress.found, progress.needed)
+  const suggestion = suggestStatus(set.status, progress.found, progress.needed, onOrder ?? 0)
 
   async function change(p: SetPart, delta: number) {
     const applied = await adjustFound(p.id, delta)

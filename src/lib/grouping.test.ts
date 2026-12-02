@@ -55,4 +55,9 @@ describe('suggestStatus', () => {
     expect(suggestStatus('Complete', 10, 10)).toBeNull()
     expect(suggestStatus('Not started', 0, 0)).toBeNull()
   })
+  it('suggests Complete (missing pieces) when everything still missing is on order', () => {
+    expect(suggestStatus('Building', 8, 10, 2)?.to).toBe('Complete (missing pieces)')
+    expect(suggestStatus('Building', 8, 10, 1)).toBeNull()
+    expect(suggestStatus('Complete (missing pieces)', 8, 10, 2)).toBeNull()
+  })
 })

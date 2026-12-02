@@ -88,10 +88,15 @@ export function groupParts(parts: SetPart[], o: GroupOptions): Section[] {
   )
 }
 
-export type StatusSuggestion = { to: 'Complete'; why: string } | null
+export type StatusSuggestion = { to: 'Complete' | 'Complete (missing pieces)'; why: string } | null
 
-/** The app only suggests status changes; it never changes status by itself. */
-export function suggestStatus(status: string, found: number, needed: number): StatusSuggestion {
+/**
+ * The app only suggests status changes; it never changes status by itself.
+ * `onOrder` = pieces of this set that are ordered or received but not yet installed.
+ */
+export function suggestStatus(status: string, found: number, needed: number, onOrder = 0): StatusSuggestion {
   if (needed > 0 && found >= needed && status !== 'Complete') return { to: 'Complete', why: 'All pieces found' }
+  if (needed > 0 && found < needed && found + onOrder >= needed && status !== 'Complete (missing pieces)' && status !== 'Complete')
+    return { to: 'Complete (missing pieces)', why: 'Everything not found yet is on order' }
   return null
 }
