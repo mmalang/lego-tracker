@@ -282,21 +282,10 @@ function PieceView({ piece, colorId, showOtherColours, colors, data, onBack, onC
               {needed.map((m, i) => <MatchCard key={m.line.id} m={m} primary={i === 0} onFound={() => found(m)} />)}
             </div>
           ) : (
-            <div className="card space-y-3">
-              <p className="font-semibold">
-                {matches.length ? `Every set with ${colourName} ${piece.name} already has all it needs.` : `None of your sets uses ${piece.name} in ${colourName}.`}
-              </p>
-              <p className="text-sm text-zinc-500">Put it in Extras so you don't have to look it up again.</p>
-              <button className="btn-primary w-full" onClick={() => toExtras(1)}>+1 to Extras</button>
-            </div>
-          )}
-
-          {!!extras && (
-            <div className="flex items-center gap-3 rounded-2xl bg-zinc-100 p-3 text-sm dark:bg-zinc-800">
-              <span className="flex-1">You have <b>{extras}</b> in Extras.</span>
-              <button className="btn-secondary min-h-9" onClick={() => toExtras(-1)} aria-label="One less in Extras">−</button>
-              <button className="btn-secondary min-h-9" onClick={() => toExtras(1)} aria-label="One more in Extras">+</button>
-            </div>
+            <p className="card font-semibold">
+              {matches.length ? `Every set with ${colourName} ${piece.name} already has all it needs.` : `None of your sets uses ${piece.name} in ${colourName}.`}
+              <span className="mt-1 block text-sm font-normal text-zinc-500">You can put it in Extras below.</span>
+            </p>
           )}
 
           {complete.length > 0 && (
@@ -310,6 +299,22 @@ function PieceView({ piece, colorId, showOtherColours, colors, data, onBack, onC
               ))}
             </div>
           )}
+
+          <div className="space-y-2" aria-label="Extras">
+            <h2 className="font-bold">Extras</h2>
+            <div className="card space-y-3">
+              <p className="text-sm text-zinc-500">
+                Pieces that don't belong in any of your sets. Counting them here means you won't need to look them up again.
+              </p>
+              <div className="flex items-center gap-3">
+                <span className="flex-1 text-sm">
+                  {extras ? <>You have <b>{extras}</b> {piece.name}, {colourName} in Extras.</> : <>None in Extras yet.</>}
+                </span>
+                {!!extras && <button className="btn-secondary min-h-10 px-3" onClick={() => toExtras(-1)} aria-label="One less in Extras">−</button>}
+              </div>
+              <button className={needed.length ? 'btn-secondary w-full' : 'btn-primary w-full'} onClick={() => toExtras(1)}>+1 to Extras</button>
+            </div>
+          </div>
         </>
       )}
     </section>
