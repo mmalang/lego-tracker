@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BackupBanner } from './components/BackupBanner'
 import { TabBar, type Tab } from './components/TabBar'
+import { ToastProvider } from './components/Toast'
 import { requestPersistentStorage } from './db/backup'
 import { setSetting } from './db/meta'
 import { purgeDeletedSets } from './db/sets'
@@ -22,6 +23,7 @@ export default function App() {
   }, [])
 
   return (
+    <ToastProvider>
     <div className="mx-auto flex h-full max-w-xl flex-col">
       <main className="flex-1 overflow-y-auto px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-24">
         <BackupBanner onOpenBackup={() => setTab('more')} />
@@ -32,5 +34,6 @@ export default function App() {
       </main>
       <TabBar active={tab} onChange={setTab} />
     </div>
+    </ToastProvider>
   )
 }

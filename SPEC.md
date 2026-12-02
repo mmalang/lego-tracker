@@ -19,7 +19,7 @@ The sorting and rebuilding project is expected to take **6–8 months**, so the 
 
 | Entity | Key fields |
 |---|---|
-| **Set** | id, set number (e.g. `10294-1`), name, theme, year, image URL, total part count, owner tag (Mom / Son / Shared), status, location, notes, created/updated timestamps |
+| **Set** | id, set number (e.g. `10294-1`), name, theme, year, image URL, total part count, status, location, notes, created/updated timestamps |
 | **SetPart** (inventory line) | set id, part number, color id, part name, image URL, quantity needed, quantity found, is spare (bool) |
 | **MissingPiece** | derived from SetPart where found < needed, plus: order status, order source, order date, received date, notes |
 | **Order** | id, vendor (BrickLink / LEGO Pick a Brick / other), order ref, date placed, status, cost (optional), linked missing-piece ids |
@@ -79,7 +79,6 @@ The sorting and rebuilding project is expected to take **6–8 months**, so the 
 
 **F9. Settings**
 - Field for the Rebrickable API key, stored locally. The key is never in the code or the repository, never in backup files, and never in the history log (see §10).
-- Owner tags (default: Mom, Son, Shared).
 - Backup/restore and "clear all data" (with confirmation).
 
 ### 4.2 Should have (after MVP)
@@ -144,7 +143,7 @@ Keep a compound index on SetPart `[partNum+colorId]` and on `partNum` so the loo
 Pause for review after steps 1b, 4 and 7.
 
 ## 9. Open questions (answered)
-- Should the son's and the parent's sets be tracked separately (owner tag), or as one shared collection?
+- ~~Should the son's and the parent's sets be tracked separately (owner tag), or as one shared collection?~~ One shared collection, no owner field.
 - Roughly how many sets? (This affects whether a first-time bulk import is worth adding to the MVP.)
 - Preferred host: ~~GitHub Pages, Netlify or Vercel?~~ GitHub Pages.
 - Is it okay to sign up for a free Rebrickable account for the API key?

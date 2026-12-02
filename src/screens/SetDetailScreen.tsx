@@ -1,0 +1,313 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, SET_LOCATIONS, SET_STATUSES, type SetLocation, type SetPart, type SetStatus } from '../db/schema'
+import { adjustFound, deleteSet, markAllFound, progressOf, restoreSet, setFound, undoChanges, updateSet } from '../db/sets'
+import { groupParts, suggestStatus, type GroupMode, type PartCard, type Section } from '../lib/grouping'
+import { getClient } from '../rebrickable'
+import { loadCatalog } from '../rebrickable/importer'
+import { useToast } from '../components/Toast'
+import { PartImage, Swatch } from '../components/PartImage'
+import { SetThumb } from '../components/SetThumb'
+
+const PREFS_KEY = 'checklistPrefs'
+interface Prefs { mode: GroupMode; showSpares: boolean; showStickers: boolean }
+const DEFAULT_PREFS: Prefs = { mode: 'shape', showSpares: false, showStickers: false }
+
+/** Category names (Bricks, Plates…) from the cached Rebrickable catalogue; works offline once cached. */
+function useCategoryNames(): Map<number, string> {
+  const [names, setNames] = useState(new Map<number, string>())
+  useEffect(() => {
+    getClient()
+      .then(({ client }) => loadCatalog(client))
+      .then(({ categories }) => setNames(new Map([...categories.values()].map((c) => [c.id, c.name]))))
+      .catch(() => undefined) // offline with nothing cached: falls back to "Other parts"
+  }, [])
+  return names
+}
+
+export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () => void }) {
+  const set = useLiveQuery(() => db.sets.get(setId), [setId])
+  const parts = useLiveQuery(() => db.parts.where('setId').equals(setId).toArray(), [setId])
+  const prefs = useLiveQuery(async () => ({ ...DEFAULT_PREFS, ...((await db.meta.get(PREFS_KEY))?.value as Partial<Prefs> | undefined) }))
+  const categoryNames = useCategoryNames()
+  const [tab, setTab] = useState<'parts' | 'history'>('parts')
+  const toast = useToast()
+
+  const savePrefs = (p: Partial<Prefs>) => db.meta.put({ key: PREFS_KEY, value: { ...prefs, ...p } })
+  const sections = useMemo(
+    () => (parts && prefs ? groupParts(parts, { ...prefs, categoryNames }) : []),
+    [parts, prefs, categoryNames],
+  )
+
+  if (set === undefined || !parts || !prefs) return null
+  if (!set || set.deletedAt) {
+    return (
+      <section>
+        <BackButton onBack={onBack} />
+        <p className="card mt-4 text-zinc-500">This set was deleted. It's in More → Recently deleted.</p>
+      </section>
+    )
+  }
+
+  const progress = progressOf(parts)
+  const pct = Math.round(progress.pct * 100)
+  const suggestion = suggestStatus(set.status, progress.found, progress.needed)
+
+  async function change(p: SetPart, delta: number) {
+    const applied = await adjustFound(p.id, delta)
+    if (!applied) return
+    const now = Math.min(p.qtyNeeded, Math.max(0, p.qtyFound + applied))
+    toast({
+      text: `${applied > 0 ? '+' : '−'}${Math.abs(applied)} ${p.partName}, ${p.colorName} → ${now}/${p.qtyNeeded}`,
+      onAction: () => adjustFound(p.id, -applied).then(() => undefined),
+    })
+  }
+
+  async function setExact(p: SetPart, qty: number) {
+    const applied = await setFound(p.id, qty)
+    if (applied) toast({ text: `${p.partName}, ${p.colorName} set to ${p.qtyFound + applied}/${p.qtyNeeded}`, onAction: () => adjustFound(p.id, -applied).then(() => undefined) })
+  }
+
+  async function onMarkAll() {
+    if (!confirm(`Mark all ${progress.needed - progress.found} remaining pieces in ${set!.name} as found?`)) return
+    const changes = await markAllFound(setId)
+    toast({ text: `Marked ${changes.reduce((n, c) => n + c.applied, 0)} pieces found`, onAction: () => undoChanges(changes) })
+  }
+
+  async function onDelete() {
+    if (!confirm(`Delete ${set!.name}? It stays in More → Recently deleted for 30 days.`)) return
+    await deleteSet(setId)
+    onBack()
+    toast({ text: `Deleted ${set!.name}`, onAction: () => restoreSet(setId) })
+  }
+
+  return (
+    <section className="space-y-4">
+      <BackButton onBack={onBack} />
+
+      <div className="flex gap-3">
+        <SetThumb url={set.imageUrl} size={88} />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-bold leading-tight">{set.name}</h1>
+          <p className="text-sm text-zinc-500">{[set.setNum, set.theme, set.year].filter(Boolean).join(' · ')}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <select className="input" aria-label="Status" value={set.status} onChange={(e) => updateSet(setId, { status: e.target.value as SetStatus })}>
+          {SET_STATUSES.map((s) => <option key={s}>{s}</option>)}
+        </select>
+        <select className="input" aria-label="Location" value={set.location} onChange={(e) => updateSet(setId, { location: e.target.value as SetLocation })}>
+          {SET_LOCATIONS.map((l) => <option key={l}>{l}</option>)}
+        </select>
+        <input key={set.subLocation} className="input col-span-2" aria-label="Where exactly" placeholder="Where exactly? e.g. Bin 3, Living room shelf"
+          defaultValue={set.subLocation} onBlur={(e) => e.target.value !== set.subLocation && updateSet(setId, { subLocation: e.target.value.trim() })} />
+      </div>
+
+      {progress.needed > 0 && (
+        <div>
+          <div className="h-2.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+            <i className={`block h-full rounded-full ${pct === 100 ? 'bg-green-600' : 'bg-red-600'}`} style={{ width: `${pct}%` }} />
+          </div>
+          <div className="mt-1 flex justify-between text-sm text-zinc-500">
+            <span>{progress.found.toLocaleString()} of {progress.needed.toLocaleString()} pieces · {pct}%</span>
+            <span>{(progress.needed - progress.found).toLocaleString()} to go</span>
+          </div>
+        </div>
+      )}
+
+      {suggestion && (
+        <div role="status" className="flex items-center gap-3 rounded-2xl bg-green-50 p-3 text-green-950 dark:bg-green-950 dark:text-green-100">
+          <span className="flex-1 text-sm"><b>{suggestion.why}.</b> Mark this set {suggestion.to}?</span>
+          <button className="btn-primary" onClick={() => updateSet(setId, { status: suggestion.to })}>Mark {suggestion.to}</button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800" role="tablist">
+        {(['parts', 'history'] as const).map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+            className={`min-h-10 rounded-lg text-sm font-semibold capitalize ${tab === t ? 'bg-white shadow dark:bg-zinc-900' : 'text-zinc-500'}`}>
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'history' ? (
+        <SetHistory setId={setId} />
+      ) : parts.length === 0 ? (
+        <p className="card text-zinc-500">No parts list: this set was added by hand.</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <div className="inline-flex rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800" aria-label="Group by">
+              {(['shape', 'colour'] as const).map((m) => (
+                <button key={m} aria-pressed={prefs.mode === m} onClick={() => savePrefs({ mode: m })}
+                  className={`min-h-9 rounded-lg px-3 font-semibold ${prefs.mode === m ? 'bg-white shadow dark:bg-zinc-900' : 'text-zinc-500'}`}>
+                  By {m}
+                </button>
+              ))}
+            </div>
+            <Toggle label="Spares" on={prefs.showSpares} set={(v) => savePrefs({ showSpares: v })} />
+            <Toggle label="Stickers" on={prefs.showStickers} set={(v) => savePrefs({ showStickers: v })} />
+          </div>
+
+          <div className="space-y-5">
+            {sections.map((s) => <SectionView key={s.key} section={s} mode={prefs.mode} onChange={change} onExact={setExact} />)}
+          </div>
+
+          <div className="space-y-2 pt-2">
+            {progress.found < progress.needed && <button className="btn-secondary w-full" onClick={onMarkAll}>Mark all found</button>}
+            <OfflineImagesButton parts={parts} />
+          </div>
+        </>
+      )}
+
+      <button className="btn-danger w-full" onClick={onDelete}>Delete set</button>
+    </section>
+  )
+}
+
+function BackButton({ onBack }: { onBack: () => void }) {
+  return <button className="btn-secondary min-h-10 px-3" onClick={onBack}>‹ Sets</button>
+}
+
+function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {
+  return (
+    <button aria-pressed={on} onClick={() => set(!on)}
+      className={`min-h-9 rounded-full px-3 font-medium ring-1 ${on ? 'bg-zinc-900 text-white ring-zinc-900 dark:bg-zinc-100 dark:text-zinc-900' : 'ring-zinc-300 dark:ring-zinc-700'}`}>
+      {on ? '✓ ' : ''}{label}
+    </button>
+  )
+}
+
+function SectionView({ section, mode, onChange, onExact }: {
+  section: Section; mode: GroupMode; onChange: (p: SetPart, d: number) => void; onExact: (p: SetPart, q: number) => void
+}) {
+  const complete = section.needed > 0 && section.found >= section.needed
+  const [open, setOpen] = useState(!complete)
+  return (
+    <div>
+      <button className="mb-2 flex w-full items-center gap-2 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
+        {section.swatch && <Swatch rgb={section.swatch} size={18} />}
+        <span className="flex-1 font-bold">{section.title}</span>
+        <span className={`text-sm ${complete ? 'text-green-700 dark:text-green-400' : 'text-zinc-500'}`}>
+          {complete ? '✓ ' : ''}{section.found} of {section.needed}
+        </span>
+        <span className="text-zinc-400" aria-hidden="true">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <div className="space-y-2">
+          {section.cards.map((c) => <CardView key={c.key} card={c} mode={mode} onChange={onChange} onExact={onExact} />)}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function CardView({ card, mode, onChange, onExact }: {
+  card: PartCard; mode: GroupMode; onChange: (p: SetPart, d: number) => void; onExact: (p: SetPart, q: number) => void
+}) {
+  const first = card.lines[0]
+  return (
+    <div className="card p-2.5">
+      <div className="flex items-center gap-3">
+        <PartImage url={card.imageUrl} rgb={mode === 'colour' ? first.colorRgb : undefined} />
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-semibold">{card.partName}</div>
+          <div className="text-xs text-zinc-500">
+            {card.partNum}
+            {first.isSpare && ' · spare'}
+            {mode === 'shape' && card.lines.length > 1 && ` · ${card.lines.length} colours`}
+            {mode === 'colour' && first.group !== 'set' && ` · ${first.group}`}
+          </div>
+        </div>
+      </div>
+      {card.lines.map((p) => <LineRow key={p.id} p={p} showColour={mode === 'shape'} onChange={onChange} onExact={onExact} />)}
+    </div>
+  )
+}
+
+function LineRow({ p, showColour, onChange, onExact }: {
+  p: SetPart; showColour: boolean; onChange: (p: SetPart, d: number) => void; onExact: (p: SetPart, q: number) => void
+}) {
+  const done = p.qtyFound >= p.qtyNeeded
+  const [editing, setEditing] = useState(false)
+  return (
+    <div className={`mt-2 flex items-center gap-2 border-t border-zinc-100 pt-2 dark:border-zinc-800 ${done ? 'opacity-55' : ''}`}>
+      {/* Tapping the row body adds one: the quickest action at the sorting table. */}
+      <button className="flex min-h-11 flex-1 items-center gap-2 text-left" onClick={() => !done && onChange(p, 1)}
+        aria-label={`Found one ${p.partName}, ${p.colorName}`} disabled={done}>
+        {showColour && <Swatch rgb={p.colorRgb} />}
+        <span className="text-sm">{showColour ? p.colorName : 'Found'}</span>
+      </button>
+      {editing ? (
+        <form className="flex items-center gap-1" onSubmit={(e) => {
+          e.preventDefault()
+          const v = Number(new FormData(e.currentTarget).get('qty'))
+          if (Number.isFinite(v)) onExact(p, v)
+          setEditing(false)
+        }}>
+          <input name="qty" type="number" inputMode="numeric" min={0} max={p.qtyNeeded} defaultValue={p.qtyFound} autoFocus
+            className="input w-20 text-center" onBlur={(e) => e.currentTarget.form?.requestSubmit()} aria-label="Exact count" />
+          <span className="text-sm text-zinc-500">/{p.qtyNeeded}</span>
+        </form>
+      ) : (
+        <div className="flex h-11 items-center rounded-xl bg-zinc-100 dark:bg-zinc-800">
+          <button className="h-11 w-11 text-2xl font-semibold text-zinc-500 disabled:opacity-30" onClick={() => onChange(p, -1)} disabled={p.qtyFound === 0} aria-label="One less">−</button>
+          <button className="min-w-14 text-center font-bold tabular-nums" onClick={() => setEditing(true)} aria-label="Type exact count">
+            {done ? '✓ ' : ''}{p.qtyFound}/{p.qtyNeeded}
+          </button>
+          <button className="h-11 w-11 text-2xl font-semibold text-zinc-500 disabled:opacity-30" onClick={() => onChange(p, 1)} disabled={done} aria-label="One more">+</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SetHistory({ setId }: { setId: string }) {
+  const entries = useLiveQuery(() => db.history.where('setId').equals(setId).reverse().sortBy('timestamp'), [setId])
+  if (!entries) return null
+  if (!entries.length) return <p className="card text-zinc-500">No changes yet.</p>
+  return (
+    <ol className="ml-2 border-l-2 border-zinc-200 pl-4 dark:border-zinc-800">
+      {entries.slice(0, 200).map((h) => (
+        <li key={h.id} className="relative pb-3">
+          <span className="absolute -left-[23px] top-1 h-3 w-3 rounded-full border-2 border-red-600 bg-white dark:bg-zinc-950" />
+          <div className="text-xs text-zinc-500">{new Date(h.timestamp).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</div>
+          <div className="text-sm font-semibold">{h.action}</div>
+          {h.after && h.entityType === 'set' && <div className="text-xs text-zinc-500">{readable(h.before, h.after)}</div>}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function readable(before: string | null, after: string): string {
+  try {
+    const a = JSON.parse(after) as Record<string, unknown>
+    const b = before ? (JSON.parse(before) as Record<string, unknown>) : {}
+    return Object.keys(a).map((k) => `${k}: ${b[k] ?? '—'} → ${a[k]}`).join(', ')
+  } catch {
+    return after
+  }
+}
+
+/** Loads every part picture once so the service worker keeps them for offline use. */
+function OfflineImagesButton({ parts }: { parts: SetPart[] }) {
+  const urls = useMemo(() => [...new Set(parts.map((p) => p.imageUrl).filter((u): u is string => !!u))], [parts])
+  const [done, setDone] = useState<number | null>(null)
+  if (!urls.length) return null
+  async function run() {
+    setDone(0)
+    let n = 0
+    for (const u of urls) {
+      await fetch(u, { mode: 'no-cors' }).catch(() => undefined)
+      setDone(++n)
+    }
+  }
+  return (
+    <button className="btn-secondary w-full" onClick={run} disabled={done !== null && done < urls.length}>
+      {done === null ? `Save ${urls.length} part pictures for offline` : done < urls.length ? `Saving pictures… ${done}/${urls.length}` : '✓ Pictures saved for offline'}
+    </button>
+  )
+}

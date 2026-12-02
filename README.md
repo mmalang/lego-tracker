@@ -34,7 +34,7 @@ One-time setup: on GitHub, **Settings → Pages → Build and deployment → Sou
 - [x] **Step 1** — PWA scaffold, Dexie schema, backup export/import, backup reminder, persistent storage request
 - [x] **Step 1b** — sync-ready ids, device-only API key, soft delete + Recently deleted, merged history, undo-ready counts, Extras
 - [x] **Step 2** — Rebrickable client (rate limit, retries, cache), forgiving set lookup with version pick list, minifig parts, BrickLink ids, part families, stickers, bulk add with resume. Runs on made-up sample data until an API key is saved
-- [ ] Step 3 — Collection view + set checklist (F2, F3)
+- [x] **Step 3** — Sets list with search, location chips, status/theme filters and sort; set checklist grouped by shape (or colour) with tap-to-add, +/− stepper, exact counts, undo, Mark all found, status suggestion, spares/stickers toggles, history tab, save pictures for offline
 - [ ] Step 4 — Find Piece lookup (F4)
 - [ ] Step 5 — Missing pieces, orders, CSV / BrickLink XML (F5)
 - [ ] Step 6 — Location, history, settings (F6, F7, F9)

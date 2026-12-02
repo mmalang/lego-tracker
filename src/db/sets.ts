@@ -115,3 +115,25 @@ export function progressOf(parts: Pick<SetPart, 'qtyNeeded' | 'qtyFound' | 'isSp
   }
   return { needed, found, pct: needed ? found / needed : 0 }
 }
+
+export interface CountChange {
+  partId: string
+  applied: number
+}
+
+/** Marks every (non-spare) line of a set as found. Returns the changes so they can be undone. */
+export async function markAllFound(setId: string): Promise<CountChange[]> {
+  const parts = await db.parts.where('setId').equals(setId).toArray()
+  const changes: CountChange[] = []
+  for (const p of parts) {
+    if (p.isSpare || p.qtyFound >= p.qtyNeeded) continue
+    const applied = await adjustFound(p.id, p.qtyNeeded - p.qtyFound)
+    if (applied) changes.push({ partId: p.id, applied })
+  }
+  return changes
+}
+
+/** Reverses changes returned by adjustFound / markAllFound. */
+export async function undoChanges(changes: CountChange[]): Promise<void> {
+  for (const c of [...changes].reverse()) await adjustFound(c.partId, -c.applied)
+}

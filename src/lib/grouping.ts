@@ -1,0 +1,97 @@
+import type { SetPart } from '../db/schema'
+
+export type GroupMode = 'shape' | 'colour'
+
+export interface PartCard {
+  /** One shape (part number) with a row per colour, or one colour+part in colour mode. */
+  key: string
+  partNum: string
+  partName: string
+  imageUrl: string | null
+  lines: SetPart[]
+  found: number
+  needed: number
+}
+
+export interface Section {
+  key: string
+  title: string
+  swatch?: string // hex, colour mode only
+  cards: PartCard[]
+  found: number
+  needed: number
+}
+
+export interface GroupOptions {
+  mode: GroupMode
+  categoryNames: Map<number, string>
+  showSpares: boolean
+  showStickers: boolean
+}
+
+const MINIFIG_PREFIX = 'Minifig: '
+
+/**
+ * Builds checklist sections.
+ * - Shape mode: one section per part category (Bricks, Plates…), one card per
+ *   part with a row per colour. Minifigures get one section each at the end,
+ *   because they're assembled as a figure.
+ * - Colour mode: one section per colour, one card per part.
+ * Sections and cards with something still to find come first; finished ones sink.
+ */
+export function groupParts(parts: SetPart[], o: GroupOptions): Section[] {
+  const visible = parts.filter((p) => (o.showSpares || !p.isSpare) && (o.showStickers || !p.isSticker))
+  const sections = new Map<string, Section>()
+  const section = (key: string, title: string, swatch?: string) => {
+    let s = sections.get(key)
+    if (!s) sections.set(key, (s = { key, title, swatch, cards: [], found: 0, needed: 0 }))
+    return s
+  }
+
+  for (const p of visible) {
+    const isFig = p.group.startsWith(MINIFIG_PREFIX)
+    let s: Section
+    let cardKey: string
+    if (o.mode === 'shape') {
+      s = isFig
+        ? section(`fig:${p.group}`, p.group)
+        : section(`cat:${p.partCategoryId ?? 'none'}`, o.categoryNames.get(p.partCategoryId ?? -1) ?? 'Other parts')
+      cardKey = `${p.partNum}${p.isSpare ? ':spare' : ''}`
+    } else {
+      s = section(`col:${p.colorId}`, p.colorName, p.colorRgb)
+      cardKey = `${p.partNum}:${p.group}${p.isSpare ? ':spare' : ''}`
+    }
+    let card = s.cards.find((c) => c.key === cardKey)
+    if (!card) s.cards.push((card = { key: cardKey, partNum: p.partNum, partName: p.partName, imageUrl: p.imageUrl, lines: [], found: 0, needed: 0 }))
+    card.lines.push(p)
+    if (!p.isSpare && !p.isSticker) {
+      const f = Math.min(p.qtyFound, p.qtyNeeded)
+      card.found += f
+      card.needed += p.qtyNeeded
+      s.found += f
+      s.needed += p.qtyNeeded
+    }
+  }
+
+  const done = (x: { found: number; needed: number }) => x.needed > 0 && x.found >= x.needed
+  const out = [...sections.values()]
+  for (const s of out) {
+    s.cards.sort((a, b) => Number(done(a)) - Number(done(b)) || a.partName.localeCompare(b.partName))
+    for (const c of s.cards) c.lines.sort((a, b) => Number(a.qtyFound >= a.qtyNeeded) - Number(b.qtyFound >= b.qtyNeeded) || a.colorName.localeCompare(b.colorName))
+  }
+  return out.sort(
+    (a, b) =>
+      Number(a.key.startsWith('fig:')) - Number(b.key.startsWith('fig:')) ||
+      Number(done(a)) - Number(done(b)) ||
+      b.needed - b.found - (a.needed - a.found) ||
+      a.title.localeCompare(b.title),
+  )
+}
+
+export type StatusSuggestion = { to: 'Complete'; why: string } | null
+
+/** The app only suggests status changes; it never changes status by itself. */
+export function suggestStatus(status: string, found: number, needed: number): StatusSuggestion {
+  if (needed > 0 && found >= needed && status !== 'Complete') return { to: 'Complete', why: 'All pieces found' }
+  return null
+}
