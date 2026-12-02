@@ -2,10 +2,12 @@ import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, VENDORS, type MissingPiece, type Order, type Vendor } from '../db/schema'
 import {
-  cancelLine, cancelOrder, computeMissing, groupByPart, markInstalled, markOrdered, markReceived, restoreLine,
-  totals, unmarkInstalled, unmarkReceived, type MissingLine,
+  cancelLine, cancelOrder, computeMissing, groupByPart, installInto, markOrdered, markReceived, restoreLine,
+  totals, undoInstall, unmarkReceived, type InstallResult, type MissingLine,
 } from '../db/missing'
 import { buildWantedList, toBrickLinkXml, toCsv } from '../lib/exports'
+import { planInstall, setTargetQty, type InstallGroup } from '../lib/install'
+import { progressOf } from '../db/sets'
 import { useToast } from '../components/Toast'
 import { PartImage, Swatch } from '../components/PartImage'
 
@@ -24,6 +26,7 @@ export function MissingScreen() {
   const [filter, setFilter] = useState<Filter>('all')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [sheet, setSheet] = useState<'order' | 'export' | null>(null)
+  const [installing, setInstalling] = useState<MissingPiece[] | null>(null)
   const toast = useToast()
 
   const lines = useMemo(() => (data ? data.lines.filter((l) => matchesFilter(l, filter)) : []), [data, filter])
@@ -42,11 +45,9 @@ export function MissingScreen() {
     clear()
     toast({ text: `Marked ${rows.reduce((n, r) => n + r.qty, 0)} pieces received`, onAction: () => unmarkReceived(ids) })
   }
-  async function install(rows: MissingPiece[]) {
-    const done = await markInstalled(rows.map((r) => r.id))
-    clear()
-    toast({ text: `Put ${done.reduce((n, d) => n + d.applied, 0)} pieces into their sets`, onAction: () => unmarkInstalled(done) })
-  }
+  // Installing asks where the pieces go (see InstallSheet).
+  const install = (rows: MissingPiece[]) => setInstalling(rows)
+
   async function cancel(r: MissingPiece) {
     const removed = await cancelLine(r.id)
     if (removed) toast({ text: `Removed ${r.qty} from the order`, onAction: () => restoreLine(removed) })
@@ -108,6 +109,10 @@ export function MissingScreen() {
           onDone={(orderId, pieces) => { clear(); setSheet(null); toast({ text: `Ordered ${pieces} pieces`, onAction: () => cancelOrder(orderId) }) }} />
       )}
       {sheet === 'export' && <ExportSheet lines={data.lines} onClose={() => setSheet(null)} />}
+      {installing && (
+        <InstallSheet rows={installing} onClose={() => setInstalling(null)}
+          onDone={(summary, undo) => { clear(); setInstalling(null); toast({ text: summary, onAction: undo }) }} />
+      )}
     </section>
   )
 }
@@ -335,6 +340,84 @@ function ExportSheet({ lines, onClose }: { lines: MissingLine[]; onClose: () => 
           <p className="text-sm text-zinc-500">Every missing piece by set, with needed, ordered and received counts. Opens in Excel, Numbers or Google Sheets.</p>
           <button className="btn-secondary w-full" onClick={() => download(`missing-pieces-${stamp}.csv`, toCsv(lines), 'text/csv')}>Download CSV</button>
         </div>
+      </div>
+    </Sheet>
+  )
+}
+
+/** "Put pieces into sets": choose which sets received pieces go into; the rest go to Extras. */
+function InstallSheet({ rows, onClose, onDone }: { rows: MissingPiece[]; onClose: () => void; onDone: (summary: string, undo: () => Promise<void>) => void }) {
+  const initial = useLiveQuery(async () => {
+    const [parts, sets] = await Promise.all([db.parts.toArray(), db.sets.toArray()])
+    const bySet = new Map<string, typeof parts>()
+    for (const p of parts) (bySet.get(p.setId) ?? bySet.set(p.setId, []).get(p.setId)!).push(p)
+    const progress = new Map(sets.map((s) => [s.id, progressOf(bySet.get(s.id) ?? []).pct]))
+    return planInstall(rows, parts, sets, progress)
+  }, [rows])
+  const [groups, setGroups] = useState<InstallGroup[] | null>(null)
+  const plan = groups ?? initial
+  if (!plan) return null
+  const update = (key: string, lineId: string, qty: number) =>
+    setGroups(plan.map((g) => (g.key === key ? setTargetQty(g, lineId, qty) : g)))
+  const toSets = plan.reduce((n, g) => n + g.targets.reduce((m, t) => m + t.qty, 0), 0)
+  const toExtras = plan.reduce((n, g) => n + g.leftover, 0)
+
+  async function confirm() {
+    const results: InstallResult[] = []
+    for (const g of plan!) {
+      results.push(await installInto({
+        rowIds: g.rows.map((r) => r.id),
+        allocations: g.targets.map((t) => ({ setPartId: t.line.id, qty: t.qty })),
+        extras: g.leftover > 0 ? { qty: g.leftover, family: g.family, colorId: g.colorId, partName: g.partName, colorName: g.colorName, imageUrl: g.imageUrl } : null,
+      }))
+    }
+    const where = new Map<string, number>()
+    for (const r of results) for (const f of r.found) if (f.applied) where.set(f.setName, (where.get(f.setName) ?? 0) + f.applied)
+    const extras = results.reduce((n, r) => n + (r.extras?.applied ?? 0), 0)
+    const parts = [...where].map(([name, n]) => `${n} → ${name}`)
+    if (extras) parts.push(`${extras} → Extras`)
+    onDone(`Installed: ${parts.join(', ') || 'nothing'}`, async () => { for (const r of [...results].reverse()) await undoInstall(r) })
+  }
+
+  return (
+    <Sheet title="Put pieces into sets" onClose={onClose}>
+      <div className="space-y-4">
+        <p className="text-sm text-zinc-500">Choose which sets these pieces go into. They're added to each set's found count. Anything not placed goes to Extras.</p>
+        {plan.map((g) => (
+          <div key={g.key} className="space-y-2">
+            <div className="flex items-center gap-3">
+              <PartImage url={g.imageUrl} rgb={g.colorRgb} size={44} />
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold">{g.received} × {g.partName}</div>
+                <div className="flex items-center gap-1 text-xs text-zinc-500"><Swatch rgb={g.colorRgb} size={12} />{g.colorName}</div>
+              </div>
+            </div>
+            <ul className="space-y-1">
+              {g.targets.map((t) => (
+                <li key={t.line.id} className="flex items-center gap-2 rounded-xl bg-zinc-50 p-2 dark:bg-zinc-800/60">
+                  <span className="min-w-0 flex-1 text-sm">
+                    <b>{t.set.name}</b>
+                    <span className="block text-xs text-zinc-500">
+                      {t.room > 0 ? `${t.room} still missing` : 'nothing missing now'}{t.orderedFor ? ' · ordered for this set' : ''}{t.line.group !== 'set' ? ` · ${t.line.group}` : ''}
+                    </span>
+                  </span>
+                  <div className="flex h-10 items-center rounded-xl bg-white dark:bg-zinc-900">
+                    <button className="h-10 w-10 text-xl font-semibold text-zinc-500 disabled:opacity-30" disabled={t.qty === 0} onClick={() => update(g.key, t.line.id, t.qty - 1)} aria-label={`One less into ${t.set.name}`}>−</button>
+                    <span className="w-8 text-center font-bold tabular-nums">{t.qty}</span>
+                    <button className="h-10 w-10 text-xl font-semibold text-zinc-500 disabled:opacity-30" disabled={t.qty >= t.room || g.leftover === 0} onClick={() => update(g.key, t.line.id, t.qty + 1)} aria-label={`One more into ${t.set.name}`}>+</button>
+                  </div>
+                </li>
+              ))}
+              <li className="flex items-center gap-2 p-2 text-sm">
+                <span className="flex-1 text-zinc-500">Extras (not in any set)</span>
+                <span className="w-[6.5rem] text-center font-bold tabular-nums">{g.leftover}</span>
+              </li>
+            </ul>
+          </div>
+        ))}
+        <button className="btn-primary w-full" onClick={confirm}>
+          Put {toSets} in sets{toExtras ? ` · ${toExtras} in Extras` : ''}
+        </button>
       </div>
     </Sheet>
   )

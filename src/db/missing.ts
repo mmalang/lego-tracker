@@ -1,5 +1,6 @@
 import { db, type LegoSet, type MissingPiece, type Order, type SetPart, type Vendor } from './schema'
 import { adjustFound } from './sets'
+import { adjustExtra } from './extras'
 import { logActivity } from './activity'
 import { newId } from './id'
 
@@ -199,4 +200,59 @@ async function refreshOrderStatus(orderId: string): Promise<void> {
   const rows = await db.missing.where('orderId').equals(orderId).toArray()
   const allIn = rows.length > 0 && rows.every((r) => r.status === 'Received' || r.status === 'Installed')
   await db.orders.update(orderId, { status: allIn ? 'Received' : 'Placed' })
+}
+
+export interface InstallPlanInput {
+  rowIds: string[]
+  allocations: { setPartId: string; qty: number }[]
+  extras: { qty: number; family: string; colorId: number; partName: string; colorName: string; imageUrl: string | null } | null
+}
+
+export interface InstallResult {
+  rows: { rowId: string; prevStatus: MissingPiece['status']; prevReceivedAt: number | null | undefined }[]
+  found: { setPartId: string; applied: number; setName: string }[]
+  extras: { family: string; colorId: number; partName: string; colorName: string; applied: number } | null
+}
+
+/**
+ * Puts received pieces where the user chose: into one or more sets (adds to
+ * their found count) and the rest into Extras. The order lines become Installed.
+ */
+export async function installInto(input: InstallPlanInput): Promise<InstallResult> {
+  const result: InstallResult = { rows: [], found: [], extras: null }
+  const now = Date.now()
+  for (const id of input.rowIds) {
+    const r = await db.missing.get(id)
+    if (!r || (r.status !== 'Received' && r.status !== 'Ordered')) continue
+    result.rows.push({ rowId: id, prevStatus: r.status, prevReceivedAt: r.receivedAt })
+    await db.missing.update(id, { status: 'Installed', installedAt: now, receivedAt: r.receivedAt ?? now, updatedAt: now })
+    if (r.orderId) await refreshOrderStatus(r.orderId)
+  }
+  for (const a of input.allocations) {
+    if (a.qty <= 0) continue
+    const applied = await adjustFound(a.setPartId, a.qty)
+    const line = await db.parts.get(a.setPartId)
+    const set = line ? await db.sets.get(line.setId) : undefined
+    result.found.push({ setPartId: a.setPartId, applied, setName: set?.name ?? '' })
+  }
+  if (input.extras && input.extras.qty > 0) {
+    const e = input.extras
+    const applied = await adjustExtra({ partNum: e.family, colorId: e.colorId, partName: e.partName, colorName: e.colorName, imageUrl: e.imageUrl }, e.qty)
+    result.extras = { family: e.family, colorId: e.colorId, partName: e.partName, colorName: e.colorName, applied }
+  }
+  return result
+}
+
+/** Undo for installInto. */
+export async function undoInstall(res: InstallResult): Promise<void> {
+  for (const f of [...res.found].reverse()) if (f.applied) await adjustFound(f.setPartId, -f.applied)
+  if (res.extras?.applied) {
+    const e = res.extras
+    await adjustExtra({ partNum: e.family, colorId: e.colorId, partName: e.partName, colorName: e.colorName, imageUrl: null }, -e.applied)
+  }
+  for (const r of res.rows) {
+    await db.missing.update(r.rowId, { status: r.prevStatus, installedAt: null, receivedAt: r.prevReceivedAt ?? null, updatedAt: Date.now() })
+    const row = await db.missing.get(r.rowId)
+    if (row?.orderId) await refreshOrderStatus(row.orderId)
+  }
 }

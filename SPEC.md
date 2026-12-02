@@ -59,7 +59,7 @@ The sorting and rebuilding project is expected to take **6–8 months**, so the 
 
 **F5. Missing pieces list**
 - A list across all sets of parts still not found, grouped by set or by part.
-- Mark individual pieces or a selection as Ordered, attaching vendor, order ref and date. Then mark them Received, then Installed.
+- Mark individual pieces or a selection as Ordered, attaching vendor, order ref and date. Then mark them Received, then Installed. **Installing asks which sets the pieces go into** (suggesting the set they were ordered for first, then other sets needing the same piece and colour); anything not placed goes to Extras.
 - Export the missing list as CSV and as a **BrickLink wanted-list XML** so it can be uploaded to order pieces.
 
 **F6. Location tracking**
