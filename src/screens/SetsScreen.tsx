@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, SET_LOCATIONS, SET_STATUSES } from '../db/schema'
-import { progressOf } from '../db/sets'
+import { deleteSet, progressOf, restoreSet } from '../db/sets'
+import { useToast } from '../components/Toast'
+import { SwipeToDelete } from '../components/SwipeToDelete'
 import { AddSetSheet } from '../components/AddSetSheet'
 import { ImportQueuePanel } from '../components/ImportQueuePanel'
 import { SetThumb } from '../components/SetThumb'
@@ -16,6 +18,7 @@ export function SetsScreen({ onOpenBackup }: { onOpenBackup: () => void }) {
   const [adding, setAdding] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [showFilters, setShowFilters] = useState(false)
+  const toast = useToast()
   const filter = useLiveQuery(async () => ({ ...EMPTY_FILTER, ...((await db.meta.get(FILTER_KEY))?.value as Partial<CollectionFilter> | undefined) }))
   const rows = useLiveQuery(async () => {
     const sets = (await db.sets.toArray()).filter((s) => s.deletedAt === null)
@@ -36,6 +39,12 @@ export function SetsScreen({ onOpenBackup }: { onOpenBackup: () => void }) {
 
   if (openId) return <SetDetailScreen setId={openId} onBack={close} />
   if (!rows || !filter) return null
+
+  async function askDelete(s: { id: string; name: string }) {
+    if (!confirm(`Delete ${s.name}? It stays in Overview → Settings → Recently deleted for 30 days.`)) return
+    await deleteSet(s.id)
+    toast({ text: `Deleted ${s.name}`, onAction: () => restoreSet(s.id) })
+  }
 
   const save = (f: Partial<CollectionFilter>) => db.meta.put({ key: FILTER_KEY, value: { ...filter, ...f } })
   const shown = filterSets(rows, filter)
@@ -109,6 +118,7 @@ export function SetsScreen({ onOpenBackup }: { onOpenBackup: () => void }) {
           const where = [locationLabel(s.location), s.subLocation].filter(Boolean).join(' · ')
           return (
             <li key={s.id}>
+              <SwipeToDelete onDelete={() => askDelete(s)} label={`Swipe right to delete ${s.name}`}>
               <button className="flex w-full items-center gap-3.5 py-3 text-left" onClick={() => open(s.id)}>
                 <SetThumb url={s.imageUrl} size={52} />
                 <div className="min-w-0 flex-1 space-y-1.5">
@@ -130,6 +140,7 @@ export function SetsScreen({ onOpenBackup }: { onOpenBackup: () => void }) {
                   )}
                 </div>
               </button>
+              </SwipeToDelete>
             </li>
           )
         })}
