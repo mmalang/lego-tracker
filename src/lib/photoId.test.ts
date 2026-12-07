@@ -90,9 +90,9 @@ describe('matchToCollection', () => {
     expect(matchToCollection(r, pieces, lines, catalog)).toHaveLength(1)
   })
 
-  it('shows at most five', () => {
+  it('shows at most three', () => {
     const r: PhotoResult = { guesses: Array.from({ length: 9 }, (_, i) => guess(`x${i}`, 0.1)), colours: [] }
-    expect(matchToCollection(r, pieces, lines, catalog)).toHaveLength(5)
+    expect(matchToCollection(r, pieces, lines, catalog)).toHaveLength(3)
   })
 })
 

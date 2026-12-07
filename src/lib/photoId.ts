@@ -125,7 +125,7 @@ export interface PhotoMatch {
 export const IN_COLLECTION_BOOST = 1.5
 
 /** How many guesses to show. */
-export const MAX_MATCHES = 5
+export const MAX_MATCHES = 3
 
 /**
  * Looks each guess up in the collection. Brickognize uses BrickLink ids;
