@@ -27,7 +27,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png}'],
+        // Fonts: only the Latin files, so the app looks right offline without caching every alphabet.
+        globPatterns: ['**/*.{js,css,html,svg,png}', '**/inter-latin-wght-normal-*.woff2', '**/space-grotesk-latin-*-normal-*.woff2'],
         runtimeCaching: [
           {
             // Part and set images from Rebrickable's CDN, cached for offline use.

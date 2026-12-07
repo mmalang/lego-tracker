@@ -29,20 +29,20 @@ test.afterAll(async () => {
 })
 
 test('add sets: one by number, one by name, and a pasted list', async () => {
-  await page.getByRole('button', { name: '+ Add' }).click()
+  await page.getByRole('button', { name: 'Add set' }).click()
   await expect(page.getByText('Sample mode')).toBeVisible()
   await page.getByLabel('Set number').fill('90001')
   await page.getByRole('button', { name: 'Look up' }).click()
   await page.locator('section[aria-label="Add sets"]').getByRole('button', { name: 'Add', exact: true }).click()
   await expect(main().getByText('Harbour Lighthouse')).toBeVisible()
 
-  await page.getByRole('button', { name: '+ Add' }).click()
+  await page.getByRole('button', { name: 'Add set' }).click()
   await page.getByLabel('Set number').fill('castle')
   await page.getByRole('button', { name: 'Look up' }).click()
   await page.locator('section[aria-label="Add sets"]').getByRole('button', { name: 'Add', exact: true }).click()
   await expect(main().getByText('Castle Gatehouse')).toBeVisible()
 
-  await page.getByRole('button', { name: '+ Add' }).click()
+  await page.getByRole('button', { name: 'Add set' }).click()
   await page.getByRole('tab', { name: 'Paste a list' }).click()
   await page.getByLabel('Set numbers').fill('90004\n90003')
   await page.getByRole('button', { name: 'Add 2 sets' }).click()
@@ -53,6 +53,7 @@ test('add sets: one by number, one by name, and a pasted list', async () => {
 
 test('acceptance 6: each set shows its location, and the list filters by Storage / Display', async () => {
   await main().getByText('Treehouse').click()
+  await page.getByRole('button', { name: /Edit$/ }).click() // status and location fold into one line
   await page.getByLabel('Location').selectOption('Display')
   await page.getByLabel('Where exactly').fill('Living room shelf')
   await page.getByLabel('Where exactly').blur()
@@ -67,6 +68,7 @@ test('acceptance 6: each set shows its location, and the list filters by Storage
 
 test('mark parts found in a set, with undo', async () => {
   await main().getByText('Harbour Lighthouse').click()
+  await page.getByRole('button', { name: /Edit$/ }).click()
   await page.getByLabel('Status').selectOption('Building')
   const row = page.getByLabel('Found one Brick 2 x 4, Red')
   await row.click()
@@ -93,7 +95,7 @@ test('acceptance 2 and 3: Find Piece lists only my sets, still-needed first, and
   await page.getByRole('button', { name: '+1 Found' }).first().click()
   await expect(toast()).toContainText('Harbour Lighthouse (2/4)')
   await tab('Sets').click()
-  await expect(main().getByText('2 of 39 pieces')).toBeVisible()
+  await expect(main().getByRole('img', { name: /^2 of 39 pieces/ })).toBeVisible()
 })
 
 test('acceptance 4: Missing list is right and pieces move Needed → Ordered → Received → Installed', async () => {
@@ -155,6 +157,7 @@ test('acceptance 7: after closing, going offline and reopening, data and lookup 
 
 test('acceptance 8: a backup restores into a fresh browser, history included', async ({ browser }) => {
   await tab('Overview').click()
+  await page.getByRole('button', { name: 'Settings' }).click()
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export backup' }).click()])
   const file = await dl.path()
   expect(readFileSync(file, 'utf8')).not.toContain('rebrickableApiKey')
@@ -164,6 +167,7 @@ test('acceptance 8: a backup restores into a fresh browser, history included', a
   p2.on('dialog', (d) => d.accept())
   await p2.goto('/')
   await p2.locator('nav').getByRole('button', { name: 'Overview' }).click()
+  await p2.getByRole('button', { name: 'Settings' }).click()
   await p2.locator('input[type=file]').setInputFiles(file)
   await expect(p2.getByText('Restored 4 sets.')).toBeVisible()
   await p2.locator('nav').getByRole('button', { name: 'Sets' }).click()

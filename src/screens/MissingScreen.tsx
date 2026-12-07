@@ -1,3 +1,5 @@
+import { SetThumb } from '../components/SetThumb'
+import { ScreenHeader } from '../components/ScreenHeader'
 import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, VENDORS, type MissingPiece, type Order, type Vendor } from '../db/schema'
@@ -17,7 +19,7 @@ type Filter = 'all' | 'needed' | 'ordered' | 'received'
 const matchesFilter = (l: MissingLine, f: Filter) =>
   f === 'all' || (f === 'needed' && l.needed > 0) || (f === 'ordered' && l.ordered > 0) || (f === 'received' && l.received > 0)
 
-export function MissingScreen() {
+export function MissingScreen({ onOpenBackup }: { onOpenBackup: () => void }) {
   const data = useLiveQuery(async () => {
     const [parts, sets, rows, orders] = await Promise.all([db.parts.toArray(), db.sets.toArray(), db.missing.toArray(), db.orders.toArray()])
     return { lines: computeMissing(parts, sets, rows), orders: new Map(orders.map((o) => [o.id, o])) }
@@ -57,16 +59,15 @@ export function MissingScreen() {
 
   return (
     <section className={`space-y-4 ${selected.size ? 'pb-20' : ''}`}>
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Missing</h1>
+      <ScreenHeader title="Missing" onOpenBackup={onOpenBackup}>
         <button className="btn-secondary" onClick={() => setSheet('export')} disabled={!data.lines.length}>Export</button>
-      </div>
+      </ScreenHeader>
 
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Show">
         {([['needed', t.needed, 'Needed', 'text-amber-700 dark:text-amber-400'], ['ordered', t.ordered, 'Ordered', 'text-blue-700 dark:text-blue-400'], ['received', t.received, 'Received', 'text-green-700 dark:text-green-400']] as const).map(([f, n, label, tone]) => (
           <button key={f} aria-pressed={filter === f} onClick={() => setFilter(filter === f ? 'all' : f)}
             className={`card p-3 text-center ${filter === f ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''}`}>
-            <div className={`text-2xl font-extrabold tabular-nums ${tone}`}>{n.toLocaleString()}</div>
+            <div className={`font-display text-2xl font-bold tabular-nums ${tone}`}>{n.toLocaleString()}</div>
             <div className="text-xs text-zinc-500">{label}</div>
           </button>
         ))}
@@ -161,7 +162,7 @@ function BySet({ lines, orders, selected, toggle, onReceive, onInstall, onCancel
   const flip = (id: string) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   return (
-    <div className="space-y-5">
+    <div className="divide-y divide-zinc-200 dark:divide-zinc-800 [&>*]:py-2">
       {groups.map((g) => {
         const ids = g.map((l) => l.line.id)
         const all = ids.every((id) => selected.has(id))
@@ -174,12 +175,24 @@ function BySet({ lines, orders, selected, toggle, onReceive, onInstall, onCancel
           <div key={setId}>
             <div className="mb-1 flex items-center">
               <Check on={all} onChange={(v) => toggle(ids, v)} label={`Select all from ${g[0].set.name}`} />
-              <button className="flex min-h-11 flex-1 items-center gap-2 text-left" onClick={() => flip(setId)} aria-expanded={isOpen}>
-                <span className="flex-1 font-bold">{g[0].set.name}</span>
-                <span className="text-sm text-zinc-500">{pieces} missing · {g.length} kinds</span>
-                <span className="text-zinc-400" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+              <button className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-1 text-left" onClick={() => flip(setId)} aria-expanded={isOpen}>
+                <SetThumb url={g[0].set.imageUrl} size={44} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{g[0].set.name}</span>
+                  <span className="block text-[13px] text-zinc-600 dark:text-zinc-400">{pieces} missing · {g.length} {g.length === 1 ? 'kind' : 'kinds'}</span>
+                </span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 text-zinc-500 transition-transform ${isOpen ? 'rotate-90' : ''}`} aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
               </button>
             </div>
+            {!isOpen && (
+              // A peek at what's missing, most-needed first, so the pieces are recognisable without opening the set.
+              <button className="mb-1 ml-11 flex gap-1.5" onClick={() => flip(setId)} aria-label={`Show the ${g.length} missing kinds from ${g[0].set.name}`}>
+                {[...g].sort((a, b) => b.needed - a.needed).slice(0, 6).map((l) => (
+                  <PartImage key={l.line.id} url={l.line.imageUrl} rgb={l.line.colorRgb} size={36} />
+                ))}
+                {g.length > 6 && <span className="grid h-9 min-w-9 place-items-center rounded-xl bg-zinc-100 px-1.5 text-xs font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">+{g.length - 6}</span>}
+              </button>
+            )}
             <div className="space-y-2">
               {sorted.slice(0, limit).map((l) => (
                 <div key={l.line.id} className="card p-2">

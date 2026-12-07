@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test'
  */
 test('long screens scroll the page itself', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: '+ Add' }).click()
+  await page.getByRole('button', { name: 'Add set' }).click()
   await page.getByRole('tab', { name: 'Paste a list' }).click()
   await page.getByLabel('Set numbers').fill('90001\n90002\n90003\n90004')
   await page.getByRole('button', { name: 'Add 4 sets' }).click()

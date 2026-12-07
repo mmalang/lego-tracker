@@ -7,9 +7,28 @@ import { getApiKey, maskKey, removeApiKey, setApiKey } from '../db/secrets'
 import { adjustExtra } from '../db/extras'
 import { PartImage } from '../components/PartImage'
 import { DashboardCards } from '../components/DashboardCards'
+import { ScreenHeader } from '../components/ScreenHeader'
 import { activeSets, deleteSet, deletedSets, restoreSet, RECENTLY_DELETED_DAYS } from '../db/sets'
 
-export function MoreScreen({ onShowLocation, onShowMissing }: { onShowLocation: (location: string) => void; onShowMissing: () => void }) {
+/** The Overview tab: progress at a glance. Settings sit behind the gear. */
+export function MoreScreen({ onShowLocation, onShowMissing, onOpenSettings }: { onShowLocation: (location: string) => void; onShowMissing: () => void; onOpenSettings: () => void }) {
+  return (
+    <section>
+      <ScreenHeader title="Overview" onOpenBackup={onOpenSettings}>
+        <button className="btn-secondary w-11 px-0" onClick={onOpenSettings} aria-label="Settings">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+      </ScreenHeader>
+      <DashboardCards onShowLocation={onShowLocation} onShowMissing={onShowMissing} />
+    </section>
+  )
+}
+
+/** Backup, API key, extras, sample sets, recently deleted, clear all. */
+export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const settings = useLiveQuery(() => getAllSettings())
   const counts = useLiveQuery(async () => ({ sets: await db.sets.count(), history: await db.history.count() }))
   const fileRef = useRef<HTMLInputElement>(null)
@@ -50,10 +69,8 @@ export function MoreScreen({ onShowLocation, onShowMissing }: { onShowLocation: 
   if (!settings) return null
   return (
     <section className="space-y-4">
-      <h1 className="text-2xl font-bold">Overview</h1>
-      <DashboardCards onShowLocation={onShowLocation} onShowMissing={onShowMissing} />
-
-      <h2 className="pt-4 text-lg font-bold">Settings &amp; data</h2>
+      <button className="btn-secondary" onClick={onBack}>‹ Back</button>
+      <h1 className="title">Settings</h1>
 
       <div className="card space-y-3">
         <h2 className="text-lg font-semibold">Backup</h2>

@@ -7,6 +7,7 @@ import { useCatalog } from '../components/useCatalog'
 import { useToast } from '../components/Toast'
 import { PartImage, Swatch } from '../components/PartImage'
 import { SetThumb } from '../components/SetThumb'
+import { locationLabel, statusLook } from '../lib/status'
 
 const PREFS_KEY = 'checklistPrefs'
 interface Prefs { mode: GroupMode; showSpares: boolean; showStickers: boolean }
@@ -22,6 +23,7 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
   const prefs = useLiveQuery(async () => ({ ...DEFAULT_PREFS, ...((await db.meta.get(PREFS_KEY))?.value as Partial<Prefs> | undefined) }))
   const { categoryNames } = useCatalog()
   const [tab, setTab] = useState<'parts' | 'history'>('parts')
+  const [editing, setEditing] = useState(false)
   const toast = useToast()
 
   const savePrefs = (p: Partial<Prefs>) => db.meta.put({ key: PREFS_KEY, value: { ...prefs, ...p } })
@@ -35,7 +37,7 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
     return (
       <section>
         <BackButton onBack={onBack} />
-        <p className="card mt-4 text-zinc-500">This set was deleted. It's in More → Recently deleted.</p>
+        <p className="card mt-4 text-zinc-500">This set was deleted. It's in Overview → Settings → Recently deleted.</p>
       </section>
     )
   }
@@ -66,7 +68,7 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
   }
 
   async function onDelete() {
-    if (!confirm(`Delete ${set!.name}? It stays in More → Recently deleted for 30 days.`)) return
+    if (!confirm(`Delete ${set!.name}? It stays in Overview → Settings → Recently deleted for 30 days.`)) return
     await deleteSet(setId)
     onBack()
     toast({ text: `Deleted ${set!.name}`, onAction: () => restoreSet(setId) })
@@ -77,28 +79,43 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
       <BackButton onBack={onBack} />
 
       <div className="flex gap-3">
-        <SetThumb url={set.imageUrl} size={88} />
+        <SetThumb url={set.imageUrl} size={80} />
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold leading-tight">{set.name}</h1>
-          <p className="text-sm text-zinc-500">{[set.setNum, set.theme, set.year].filter(Boolean).join(' · ')}</p>
+          <h1 className="font-display text-2xl leading-tight font-bold tracking-tight">{set.name}</h1>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">{[set.setNum, set.theme, set.year].filter(Boolean).join(' · ')}</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <select className="input" aria-label="Status" value={set.status} onChange={(e) => updateSet(setId, { status: e.target.value as SetStatus })}>
-          {SET_STATUSES.map((s) => <option key={s}>{s}</option>)}
-        </select>
-        <select className="input" aria-label="Location" value={set.location} onChange={(e) => updateSet(setId, { location: e.target.value as SetLocation })}>
-          {SET_LOCATIONS.map((l) => <option key={l}>{l}</option>)}
-        </select>
-        <input key={set.subLocation} className="input col-span-2" aria-label="Where exactly" placeholder="Where exactly? e.g. Bin 3, Living room shelf"
-          defaultValue={set.subLocation} onBlur={(e) => e.target.value !== set.subLocation && updateSet(setId, { subLocation: e.target.value.trim() })} />
+      {/* Status and location: one tappable line, so the parts list starts higher up. */}
+      <div className="rounded-2xl bg-zinc-100 dark:bg-zinc-900">
+        <button className="flex min-h-12 w-full items-center gap-2.5 px-3.5 text-left text-sm" onClick={() => setEditing(!editing)} aria-expanded={editing}
+          aria-label={`${set.status}, ${locationLabel(set.location)}${set.subLocation ? `, ${set.subLocation}` : ''}. ${editing ? 'Done editing' : 'Edit'}`}>
+          <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold ${statusLook(set.status).chip}`}>
+            <i className={`h-2 w-2 rounded-full ${statusLook(set.status).dot}`} />{statusLook(set.status).short}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-zinc-700 dark:text-zinc-300">
+            {locationLabel(set.location)}{set.subLocation ? ` · ${set.subLocation}` : ''}
+          </span>
+          <span className="shrink-0 font-semibold text-red-700 dark:text-red-400">{editing ? 'Done' : 'Edit'}</span>
+        </button>
+        {editing && (
+          <div className="grid grid-cols-2 gap-2 px-3 pb-3">
+            <select className="input bg-white dark:bg-zinc-800" aria-label="Status" value={set.status} onChange={(e) => updateSet(setId, { status: e.target.value as SetStatus })}>
+              {SET_STATUSES.map((s) => <option key={s}>{s}</option>)}
+            </select>
+            <select className="input bg-white dark:bg-zinc-800" aria-label="Location" value={set.location} onChange={(e) => updateSet(setId, { location: e.target.value as SetLocation })}>
+              {SET_LOCATIONS.map((l) => <option key={l} value={l}>{locationLabel(l)}</option>)}
+            </select>
+            <input key={set.subLocation} className="input col-span-2 bg-white dark:bg-zinc-800" aria-label="Where exactly" placeholder="Where exactly? e.g. Bin 3, Living room shelf"
+              defaultValue={set.subLocation} onBlur={(e) => e.target.value !== set.subLocation && updateSet(setId, { subLocation: e.target.value.trim() })} />
+          </div>
+        )}
       </div>
 
       {progress.needed > 0 && (
         <div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-            <i className={`block h-full rounded-full ${pct === 100 ? 'bg-green-600' : 'bg-red-600'}`} style={{ width: `${pct}%` }} />
+          <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+            <i className={`block h-full rounded-full ${statusLook(set.status).dot}`} style={{ width: `${pct}%` }} />
           </div>
           <div className="mt-1 flex justify-between text-sm text-zinc-500">
             <span>{progress.found.toLocaleString()} of {progress.needed.toLocaleString()} pieces · {pct}%</span>

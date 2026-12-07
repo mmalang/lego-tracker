@@ -5,12 +5,14 @@ import { progressOf } from '../db/sets'
 import { AddSetSheet } from '../components/AddSetSheet'
 import { ImportQueuePanel } from '../components/ImportQueuePanel'
 import { SetThumb } from '../components/SetThumb'
+import { ScreenHeader } from '../components/ScreenHeader'
+import { locationLabel, statusLook } from '../lib/status'
 import { countBy, EMPTY_FILTER, filterSets, type CollectionFilter, type SetRow, type SortKey } from '../lib/collection'
 import { SetDetailScreen } from './SetDetailScreen'
 
 const FILTER_KEY = 'collectionFilter'
 
-export function SetsScreen() {
+export function SetsScreen({ onOpenBackup }: { onOpenBackup: () => void }) {
   const [adding, setAdding] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [showFilters, setShowFilters] = useState(false)
@@ -40,29 +42,38 @@ export function SetsScreen() {
   const active = [filter.status, filter.location, filter.theme].filter(Boolean).length
   const themes = countBy(rows, 'theme')
 
+  const totals = rows.reduce((t, r) => ({ found: t.found + r.progress.found, needed: t.needed + r.progress.needed }), { found: 0, needed: 0 })
+  const overallPct = totals.needed ? Math.round((totals.found / totals.needed) * 100) : 0
+
   return (
     <section>
-      <div className="mb-3 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Sets</h1>
-        {!adding && <button className="btn-primary" onClick={() => setAdding(true)}>+ Add</button>}
-      </div>
+      <ScreenHeader
+        title="Sets"
+        subtitle={rows.length ? `${rows.length} ${rows.length === 1 ? 'set' : 'sets'} · ${overallPct}% of pieces found` : undefined}
+        onOpenBackup={onOpenBackup}
+      />
       {adding && <AddSetSheet onDone={() => setAdding(false)} />}
       <ImportQueuePanel />
 
       {rows.length > 0 && (
-        <div className="mb-3 space-y-2">
+        <div className="mb-2 space-y-3">
           <div className="flex gap-2">
-            <input className="input" type="search" placeholder="Search sets or bins" aria-label="Search sets"
-              value={filter.query} onChange={(e) => save({ query: e.target.value })} />
-            <button className={`btn-secondary ${active ? 'ring-2 ring-red-600' : ''}`} onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>
-              Filters{active ? ` · ${active}` : ''}
+            <label className="flex min-h-11 flex-1 items-center gap-2.5 rounded-xl bg-zinc-100 px-3.5 dark:bg-zinc-900">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0 text-zinc-500" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+              <input className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-zinc-500" type="search" placeholder="Search sets or bins" aria-label="Search sets"
+                value={filter.query} onChange={(e) => save({ query: e.target.value })} />
+            </label>
+            <button className={`btn-secondary relative w-11 px-0 ${active ? 'ring-2 ring-red-600' : ''}`} onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}
+              aria-label={active ? `Filters, ${active} on` : 'Filters'}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+              {active > 0 && <span className="absolute -top-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-red-600 text-[11px] font-bold text-white">{active}</span>}
             </button>
           </div>
-          <div className="flex gap-1.5 overflow-x-auto pb-1 text-sm" aria-label="Location">
-            <Chip on={!filter.location} label={`All ${rows.length}`} onClick={() => save({ location: null })} />
+          <div className="flex rounded-xl bg-zinc-100 p-1 dark:bg-zinc-900" aria-label="Location">
+            <Segment on={!filter.location} label="All" count={rows.length} onClick={() => save({ location: null })} />
             {SET_LOCATIONS.map((l) => {
               const n = rows.filter((r) => r.location === l).length
-              return n ? <Chip key={l} on={filter.location === l} label={`${l === 'In progress (table)' ? 'On the table' : l} ${n}`} onClick={() => save({ location: filter.location === l ? null : l })} /> : null
+              return n ? <Segment key={l} on={filter.location === l} label={l === 'In progress (table)' ? 'Table' : l} count={n} onClick={() => save({ location: filter.location === l ? null : l })} /> : null
             })}
           </div>
           {showFilters && (
@@ -87,37 +98,35 @@ export function SetsScreen() {
       )}
 
       {rows.length === 0 && !adding && (
-        <div className="card text-zinc-500">No sets yet. Tap <b>+ Add</b> to look one up by number or name, or paste your whole list.</div>
+        <div className="card text-zinc-500">No sets yet. Tap <b>Add set</b> to look one up by number or name, or paste your whole list.</div>
       )}
       {rows.length > 0 && shown.length === 0 && <p className="card text-zinc-500">No sets match. Try clearing the search or filters.</p>}
 
-      <ul className="space-y-3">
+      <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
         {shown.map((s) => {
           const pct = Math.round(s.progress.pct * 100)
-          const done = s.progress.needed > 0 && s.progress.found === s.progress.needed
+          const look = statusLook(s.status)
+          const where = [locationLabel(s.location), s.subLocation].filter(Boolean).join(' · ')
           return (
             <li key={s.id}>
-              <button className="card flex w-full gap-3 text-left" onClick={() => open(s.id)}>
-                <SetThumb url={s.imageUrl} />
-                <div className="min-w-0 flex-1">
+              <button className="flex w-full items-center gap-3.5 py-3 text-left" onClick={() => open(s.id)}>
+                <SetThumb url={s.imageUrl} size={52} />
+                <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="truncate font-semibold">{s.name}</span>
-                    <span className="shrink-0 text-xs text-zinc-500">{s.setNum}</span>
+                    {s.progress.needed > 0 && <span className="shrink-0 font-display text-[15px] font-semibold tabular-nums">{pct}%</span>}
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
-                    <span className={`rounded-full px-2 py-0.5 ${statusTone(s.status)}`}>{s.status}</span>
-                    <span className="rounded-full bg-zinc-100 px-2 py-0.5 dark:bg-zinc-800">{s.location}{s.subLocation ? ` · ${s.subLocation}` : ''}</span>
-                    {s.source === 'sample' && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-900 dark:bg-sky-950 dark:text-sky-100">Sample</span>}
+                  <div className="flex items-center gap-2.5 text-[13px] text-zinc-600 dark:text-zinc-400">
+                    <span className={`inline-flex shrink-0 items-center gap-1.5 font-semibold ${look.text}`}><i className={`h-2 w-2 rounded-full ${look.dot}`} />{look.short}</span>
+                    <span className="truncate">{where}</span>
+                    {s.source === 'sample' && <span className="shrink-0 rounded-full bg-sky-100 px-1.5 text-[11px] font-semibold text-sky-900 dark:bg-sky-950 dark:text-sky-200">Sample</span>}
                   </div>
                   {s.progress.needed > 0 ? (
-                    <>
-                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-                        <i className={`block h-full rounded-full ${done ? 'bg-green-600' : 'bg-red-600'}`} style={{ width: `${pct}%` }} />
-                      </div>
-                      <div className="mt-1 text-xs text-zinc-500">{s.progress.found.toLocaleString()} of {s.progress.needed.toLocaleString()} pieces · {pct}%</div>
-                    </>
+                    <div className="h-1 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" aria-label={`${s.progress.found.toLocaleString()} of ${s.progress.needed.toLocaleString()} pieces · ${pct}%`} role="img">
+                      <i className={`block h-full rounded-full ${look.dot}`} style={{ width: `${pct}%` }} />
+                    </div>
                   ) : (
-                    <div className="mt-2 text-xs text-zinc-500">No parts list (added by hand)</div>
+                    <div className="text-xs text-zinc-500">No parts list (added by hand)</div>
                   )}
                 </div>
               </button>
@@ -125,25 +134,23 @@ export function SetsScreen() {
           )
         })}
       </ul>
+
+      {!adding && (
+        <button onClick={() => { setAdding(true); window.scrollTo(0, 0) }}
+          className="fixed right-5 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 inline-flex min-h-13 items-center gap-2 rounded-full bg-zinc-900 pr-5 pl-4 font-semibold text-white shadow-lg shadow-black/25 active:scale-[0.98] dark:bg-zinc-100 dark:text-zinc-900">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          Add set
+        </button>
+      )}
     </section>
   )
 }
 
-function Chip({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+function Segment({ on, label, count, onClick }: { on: boolean; label: string; count: number; onClick: () => void }) {
   return (
     <button onClick={onClick} aria-pressed={on}
-      className={`min-h-11 shrink-0 whitespace-nowrap rounded-full px-3 font-medium ${on ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800'}`}>
-      {label}
+      className={`min-h-9 flex-1 rounded-lg px-2 text-sm whitespace-nowrap ${on ? 'bg-white font-semibold shadow-sm dark:bg-zinc-700' : 'text-zinc-600 dark:text-zinc-400'}`}>
+      {label} <span className="font-normal">{count}</span>
     </button>
   )
-}
-
-function statusTone(s: string): string {
-  switch (s) {
-    case 'Building': return 'bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-100'
-    case 'Sorting': return 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100'
-    case 'Complete': return 'bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-100'
-    case 'Complete (missing pieces)': return 'bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-100'
-    default: return 'bg-zinc-100 dark:bg-zinc-800'
-  }
 }
