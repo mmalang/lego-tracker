@@ -29,7 +29,7 @@ export function SetsScreen() {
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
-  const open = (id: string) => { history.pushState({ set: id }, ''); setOpenId(id); document.querySelector('main')?.scrollTo(0, 0) }
+  const open = (id: string) => { history.pushState({ set: id }, ''); setOpenId(id); window.scrollTo(0, 0) }
   const close = () => { if (history.state?.set) history.back(); else setOpenId(null) }
 
   if (openId) return <SetDetailScreen setId={openId} onBack={close} />
