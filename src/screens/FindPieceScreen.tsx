@@ -7,11 +7,18 @@ import { buildPieces, categoriesInUse, countableLines, findMatches, searchPieces
 import { useCatalog } from '../components/useCatalog'
 import { useToast } from '../components/Toast'
 import { PartImage, Swatch } from '../components/PartImage'
+import { identifyPhoto, matchToCollection, PhotoIdError, shrinkPhoto, type PhotoMatch } from '../lib/photoId'
 
 type View =
   | { kind: 'home' }
   | { kind: 'category'; categoryId: number | null }
   | { kind: 'piece'; family: string; colorId: number | null; otherColours?: boolean }
+  | { kind: 'photo' }
+
+type PhotoState =
+  | { status: 'loading'; previewUrl: string }
+  | { status: 'done'; previewUrl: string; matches: PhotoMatch[] }
+  | { status: 'error'; previewUrl: string; message: string }
 
 const RECENT_KEY = 'recentPieces'
 interface Recent { family: string; colorId: number }
@@ -36,6 +43,8 @@ export function FindPieceScreen() {
   const [query, setQuery] = useState('')
   const [view, setView] = useState<View>({ kind: 'home' })
   const pieces = useMemo(() => (data ? buildPieces(data.lines) : new Map<string, Piece>()), [data])
+  const [photo, setPhoto] = useState<PhotoState | null>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
 
   // Forward steps go into browser history so the phone's back gesture steps back.
   const go = (v: View) => { history.pushState({ find: v }, ''); setView(v); document.querySelector('main')?.scrollTo(0, 0) }
@@ -55,6 +64,40 @@ export function FindPieceScreen() {
         <h1 className="mb-4 text-2xl font-bold">Find Piece</h1>
         <p className="card text-zinc-500">Add your sets first (Sets → + Add). Find Piece then shows which of your sets each loose piece belongs to.</p>
       </section>
+    )
+  }
+
+  async function onPhoto(file: File | undefined) {
+    if (!file || !data) return
+    if (photo) URL.revokeObjectURL(photo.previewUrl)
+    const previewUrl = URL.createObjectURL(file)
+    setPhoto({ status: 'loading', previewUrl })
+    if (view.kind !== 'photo') go({ kind: 'photo' })
+    try {
+      const small = await shrinkPhoto(file).catch(() => file) // if the browser can't shrink it, send it as it is
+      const result = await identifyPhoto(small)
+      setPhoto({ status: 'done', previewUrl, matches: matchToCollection(result, pieces, data.lines, colors) })
+    } catch (e) {
+      setPhoto({ status: 'error', previewUrl, message: e instanceof PhotoIdError ? e.message : 'Something went wrong reading that photo. Try again.' })
+    }
+  }
+  const takePhoto = () => cameraRef.current?.click()
+  const cameraInput = (
+    <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" aria-hidden="true" tabIndex={-1}
+      onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = '' }} />
+  )
+
+  if (view.kind === 'photo') {
+    return (
+      <>
+        {cameraInput}
+        <PhotoView
+          state={photo}
+          onBack={back}
+          onRetake={takePhoto}
+          onPick={(m) => m.piece && go({ kind: 'piece', family: m.piece.family, colorId: m.colorId ?? (m.piece.colours.length === 1 ? m.piece.colours[0].colorId : null) })}
+        />
+      </>
     )
   }
 
@@ -81,7 +124,13 @@ export function FindPieceScreen() {
   return (
     <section className="space-y-4">
       <h1 className="text-2xl font-bold">Find Piece</h1>
-      <SearchBox value={query} onChange={setQuery} />
+      {cameraInput}
+      <div className="flex gap-2">
+        <div className="min-w-0 flex-1"><SearchBox value={query} onChange={setQuery} /></div>
+        <button className="btn-secondary min-h-11 shrink-0 px-3" onClick={takePhoto} aria-label="Identify a piece from a photo">
+          <span aria-hidden="true">📷</span> Photo
+        </button>
+      </div>
 
       {query.trim() ? (
         results.length ? (
@@ -117,6 +166,78 @@ export function FindPieceScreen() {
           </div>
         </>
       )}
+    </section>
+  )
+}
+
+function PhotoView({ state, onBack, onRetake, onPick }: { state: PhotoState | null; onBack: () => void; onRetake: () => void; onPick: (m: PhotoMatch) => void }) {
+  const toast = useToast()
+  if (!state) return <BackOnly onBack={onBack} text="Take a photo of the piece to identify it." />
+
+  async function toExtras(m: PhotoMatch) {
+    if (m.colorId === null) return
+    const piece = { partNum: m.guess.id, colorId: m.colorId, partName: m.guess.name, colorName: m.colourName ?? '', imageUrl: m.guess.imageUrl }
+    if (!(await adjustExtra(piece, 1))) return
+    toast({ text: `+1 ${m.guess.name}, ${m.colourName} → Extras`, onAction: () => adjustExtra(piece, -1).then(() => undefined) })
+  }
+
+  return (
+    <section className="space-y-4">
+      <div className="flex gap-2">
+        <button className="btn-secondary min-h-11 px-3" onClick={onBack}>‹ Back</button>
+        <button className="btn-secondary min-h-11 px-3" onClick={onRetake}><span aria-hidden="true">📷</span> New photo</button>
+      </div>
+      <div className="flex items-center gap-3">
+        <img src={state.previewUrl} alt="Your photo" className="h-24 w-24 shrink-0 rounded-xl object-cover ring-1 ring-zinc-200 dark:ring-zinc-700" />
+        <div>
+          <h1 className="text-xl font-bold leading-tight">{state.status === 'loading' ? 'Looking at your piece…' : state.status === 'error' ? "Couldn't identify it" : 'Best matches'}</h1>
+          {state.status === 'done' && <p className="text-sm text-zinc-500">Pieces from your sets are listed first. Tap one to see where it goes.</p>}
+        </div>
+      </div>
+
+      {state.status === 'loading' && <p className="card animate-pulse text-sm text-zinc-500">Comparing with every LEGO part. This takes a few seconds.</p>}
+      {state.status === 'error' && <p className="card text-sm">{state.message}</p>}
+
+      {state.status === 'done' && (state.matches.length === 0 ? (
+        <p className="card text-sm text-zinc-500">No match found. Try again with the piece on its own on a plain, light background, filling most of the photo.</p>
+      ) : (
+        <ul className="space-y-2">
+          {state.matches.map((m, i) => (
+            <li key={m.guess.id}>
+              <div className={`card flex gap-3 ${i === 0 && m.piece ? 'ring-2 ring-red-600' : ''}`}>
+                <PartImage url={m.guess.imageUrl ?? m.piece?.imageUrl ?? null} rgb={m.colourRgb ?? undefined} size={64} />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="font-semibold leading-tight">{m.guess.name}</div>
+                  <div className="text-xs text-zinc-500">
+                    {m.guess.id} · {Math.round(m.guess.score * 100)}% match
+                    {m.colourName && <> · <span className="inline-flex items-center gap-1 align-middle">{m.colourRgb && <Swatch rgb={m.colourRgb} size={10} />}{m.colourName}?</span></>}
+                  </div>
+                  {m.piece ? (
+                    <>
+                      <div className="text-sm">
+                        In {m.piece.setCount} of your sets · {m.remaining > 0 ? <b className="text-red-600">{m.remaining} still needed</b> : <span className="text-zinc-500">none needed{m.colourName ? ` in ${m.colourName}` : ''}</span>}
+                      </div>
+                      <button className={i === 0 ? 'btn-primary min-h-11 w-full' : 'btn-secondary min-h-11 w-full'} onClick={() => onPick(m)}>Where does it go?</button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-sm text-zinc-500">Not in any of your sets.</div>
+                      <div className="flex gap-2">
+                        {m.colorId !== null && <button className="btn-secondary min-h-11 flex-1 px-2" onClick={() => toExtras(m)}>+1 to Extras</button>}
+                        {m.guess.bricklinkUrl && <a className="btn-secondary min-h-11 flex-1 px-2 text-center" href={m.guess.bricklinkUrl} target="_blank" rel="noreferrer">BrickLink ↗</a>}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ))}
+
+      <p className="text-xs text-zinc-500">
+        Photos are sent to Brickognize, a free LEGO recognition service, and aren't kept in this app. Best results: one piece, plain light background, good light.
+      </p>
     </section>
   )
 }

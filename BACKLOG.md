@@ -27,5 +27,4 @@ Work deliberately left out of the current release. Ordered by priority.
 - **Recent activity feed** across all sets (each set already has its own History tab).
 - **Photo per set**: the finished build or its storage bin, taken with the phone camera.
 - **Import the set list from a Rebrickable account** instead of pasting numbers.
-- **Identify a piece from a photo** (e.g. Brickognize API).
 - **Kid-friendly view-only mode** for showing completed sets.
