@@ -41,6 +41,8 @@ One-time setup: on GitHub, **Settings → Pages → Build and deployment → Sou
 - [x] **Step 6** — Overview tab: dashboard (% rebuilt, sets by status, complete / completed this month, pieces missing, open orders), where things are (tap a location to see its sets; search also matches bins), settings grouped under "Settings & data"
 - [x] **Step 7** — End-to-end journey test (runs on every push), acceptance check (`docs/acceptance.md`), 44 px tap targets, dark mode review, speed with 60+ sets, phone home-screen icons
 
+- [x] **Photo lookup** — Find Piece → 📷 Photo: Brickognize suggests its top 3 parts and colour; pieces from your sets first, with how many are still needed, one tap to "where does it go". Needs internet
+
 Next release: see [`BACKLOG.md`](BACKLOG.md) (cloud sync and sign-in first).
 
 ## Layout
