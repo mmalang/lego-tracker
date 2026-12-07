@@ -6,3 +6,7 @@ downloads
 .env.*
 test-results
 playwright-report
+
+# Static catalogue (built by npm run catalog)
+.catalog-cache/
+public/catalog/

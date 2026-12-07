@@ -120,7 +120,11 @@ function OneSet({ choice, defaults, source, onDone }: PaneProps) {
         <p className="text-sm">
           {choice.mode === 'sample'
             ? <>Nothing matches <b>{input}</b> in the sample sets. You're in sample mode: save your Rebrickable key under <b>More</b> to search real sets.</>
-            : <>No set matches <b>{input}</b> on Rebrickable.</>}
+            : choice.mode === 'catalog'
+              ? <>No set matches <b>{input}</b> in the set list
+                  {choice.catalogBuiltAt && <> (updated {new Date(choice.catalogBuiltAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })})</>}.
+                  Very new sets can take a week to appear. You can enter it by hand for now.</>
+              : <>No set matches <b>{input}</b> on Rebrickable.</>}
         </p>
       )}
       {(result?.kind === 'not-found' || error) && (

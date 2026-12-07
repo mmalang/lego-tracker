@@ -109,6 +109,11 @@ function ApiKeyCard() {
     <div className="card space-y-3">
       <h2 className="text-lg font-semibold">Rebrickable API key</h2>
       <p className="text-sm text-zinc-500">
+        Optional. Sets are looked up in the app's own copy of the set list
+        from <a className="underline" href="https://rebrickable.com" target="_blank" rel="noreferrer">Rebrickable</a>, so no key is needed.
+        A key lets you add sets released since that list was last updated (it's refreshed weekly).
+      </p>
+      <p className="text-sm text-zinc-500">
         Stored only on this device. It is never included in backups or history, and is sent only to rebrickable.com.
       </p>
       {key && !editing ? (
