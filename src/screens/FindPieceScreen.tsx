@@ -47,7 +47,7 @@ export function FindPieceScreen() {
   const cameraRef = useRef<HTMLInputElement>(null)
 
   // Forward steps go into browser history so the phone's back gesture steps back.
-  const go = (v: View) => { history.pushState({ find: v }, ''); setView(v); document.querySelector('main')?.scrollTo(0, 0) }
+  const go = (v: View) => { history.pushState({ find: v }, ''); setView(v); window.scrollTo(0, 0) }
   // Picking a colour refines the same step, so one back gesture still leaves the piece.
   const replace = (v: View) => { history.replaceState({ find: v }, ''); setView(v) }
   useEffect(() => {
