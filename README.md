@@ -30,6 +30,26 @@ Every push to `main` runs the tests, builds the app and publishes it to
 
 One-time setup: on GitHub, **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
+## Set data (the catalogue)
+
+Sets are looked up in a copy of [Rebrickable](https://rebrickable.com)'s public data that is
+published with the app, so nobody needs an API key and nothing is rate-limited.
+`scripts/build-catalog.ts` downloads Rebrickable's CSV files and writes small JSON files
+(one per set, one per minifig, part details in 256 shards, and a set list for searching;
+layout in `src/catalog/format.ts`). The deploy workflow builds it on every push and every
+Monday, so new sets appear within a week. `src/catalog/transport.ts` answers the app's
+Rebrickable requests from those files, so the rest of the app is unchanged.
+
+- **BrickLink ids** aren't in the CSV files. Add a repository secret `REBRICKABLE_API_KEY`
+  (Settings → Secrets and variables → Actions) and the build fetches them once a week
+  (about 70 API requests). Without it, the wanted-list export lists every piece as unmapped.
+- **A key saved in the app** is optional: it is used only for sets newer than the catalogue.
+- **No catalogue** (e.g. `npm run dev`): the app falls back to live Rebrickable with a key,
+  or the made-up sample sets. To try the real catalogue locally: `npm run catalog:dev`
+  (writes `public/catalog/`, ignored by git), then `npm run dev`.
+- GitHub pauses scheduled workflows after 60 days without commits. If new sets stop
+  appearing, run the workflow by hand (Actions → Deploy to GitHub Pages → Run workflow).
+
 ## Status (spec §8 build order)
 
 - [x] **Step 1** — PWA scaffold, Dexie schema, backup export/import, backup reminder, persistent storage request
@@ -55,5 +75,5 @@ Next release: see [`BACKLOG.md`](BACKLOG.md) (cloud sync and sign-in first).
 - `src/db/extras.ts` — loose pieces that belong to no set
 
 ## API key
-Enter it in the app under **More → Rebrickable API key**. Never put it in the code or a `.env` file:
+Optional (see *Set data* above). Enter it in the app under **More → Rebrickable API key**. Never put it in the code or a `.env` file:
 anything Vite bundles is readable by anyone who opens the site.

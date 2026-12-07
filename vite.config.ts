@@ -31,6 +31,22 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png}', '**/inter-latin-wght-normal-*.woff2', '**/space-grotesk-latin-*-normal-*.woff2'],
         runtimeCaching: [
           {
+            // Catalogue details: always ask the network first, so a new weekly build is noticed.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith('/catalog/meta.json'),
+            handler: 'NetworkFirst',
+            options: { cacheName: 'catalog-meta', networkTimeoutSeconds: 4 },
+          },
+          {
+            // The set list and part details (see src/catalog/format.ts), kept for offline use.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.includes('/catalog/'),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'catalog',
+              expiration: { maxEntries: 2000, maxAgeSeconds: 60 * 60 * 24 * 120 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
             // Part and set images from Rebrickable's CDN, cached for offline use.
             urlPattern: /^https:\/\/cdn\.rebrickable\.com\//,
             handler: 'CacheFirst',
@@ -47,6 +63,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     setupFiles: ['src/test-setup.ts'],
-    include: ['src/**/*.test.ts'], // e2e/ is run by Playwright, not Vitest
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'], // e2e/ is run by Playwright, not Vitest
   },
 })

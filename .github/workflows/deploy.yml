@@ -1,10 +1,16 @@
-# Builds the app, runs the unit and end-to-end tests, and publishes it to GitHub Pages on every push to main.
+# Builds the app, runs the unit and end-to-end tests, adds the set catalogue
+# (Rebrickable's public data, see scripts/build-catalog.ts) and publishes it to
+# GitHub Pages on every push to main, and every Monday so the set list stays current.
 # One-time setup: repo Settings → Pages → Source: "GitHub Actions".
+# Optional: repo Settings → Secrets and variables → Actions → New repository secret
+#   REBRICKABLE_API_KEY, so the catalogue includes BrickLink ids for the wanted-list export.
 name: Deploy to GitHub Pages
 
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 6 * * 1' # Mondays, early morning in Toronto
   workflow_dispatch:
 
 permissions:
@@ -31,6 +37,18 @@ jobs:
       # End-to-end journey on a phone-sized screen (sample data, no API key needed).
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --trace off
+      # The set catalogue goes in after the tests, which use the made-up sample sets.
+      - id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          # BrickLink ids come from the API (about 70 requests): fetched at most once a week.
+          path: .catalog-cache/bricklink.json
+          key: catalog-bricklink-${{ steps.week.outputs.week }}
+          restore-keys: catalog-bricklink-
+      - run: node scripts/build-catalog.ts --out dist/catalog
+        env:
+          REBRICKABLE_API_KEY: ${{ secrets.REBRICKABLE_API_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
