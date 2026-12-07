@@ -188,7 +188,7 @@ function PhotoView({ state, onBack, onRetake, onPick }: { state: PhotoState | nu
         <button className="btn-secondary min-h-11 px-3" onClick={onRetake}><span aria-hidden="true">📷</span> New photo</button>
       </div>
       <div className="flex items-center gap-3">
-        <img src={state.previewUrl} alt="Your photo" className="h-24 w-24 shrink-0 rounded-xl object-cover ring-1 ring-zinc-200 dark:ring-zinc-700" />
+        <img src={state.previewUrl} alt="Your photo" className="h-32 w-32 shrink-0 rounded-xl bg-zinc-100 object-contain ring-1 ring-zinc-200 dark:bg-zinc-800 dark:ring-zinc-700" />
         <div>
           <h1 className="text-xl font-bold leading-tight">{state.status === 'loading' ? 'Looking at your piece…' : state.status === 'error' ? "Couldn't identify it" : 'Best matches'}</h1>
           {state.status === 'done' && <p className="text-sm text-zinc-500">Pieces from your sets are listed first. Tap one to see where it goes.</p>}

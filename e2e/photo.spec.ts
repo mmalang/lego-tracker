@@ -37,7 +37,7 @@ test('take a photo, see best matches, jump to where it goes', async ({ page }) =
   await page.locator('nav').getByRole('button', { name: 'Find Piece' }).click()
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Identify a piece from a photo' }).click()
-  await (await chooser).setFiles({ name: 'piece.png', mimeType: 'image/png', buffer: PNG })
+  await (await chooser).setFiles(process.env.PHOTO ? process.env.PHOTO : { name: 'piece.png', mimeType: 'image/png', buffer: PNG })
 
   await expect(page.getByRole('heading', { name: 'Best matches' })).toBeVisible()
   expect(uploaded).toBe(true)
