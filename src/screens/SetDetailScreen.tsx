@@ -76,7 +76,13 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
 
   return (
     <section className="space-y-4">
-      <BackButton onBack={onBack} />
+      <div className="flex items-center justify-between">
+        <BackButton onBack={onBack} />
+        <button className="btn min-h-11 gap-1.5 px-3 text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950" onClick={onDelete}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+          Delete set
+        </button>
+      </div>
 
       <div className="flex gap-3">
         <SetThumb url={set.imageUrl} size={80} />
@@ -170,7 +176,6 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
         </>
       )}
 
-      <button className="btn-danger w-full" onClick={onDelete}>Delete set</button>
     </section>
   )
 }
