@@ -115,7 +115,7 @@ export class RebrickableClient {
         continue
       }
       if (res.status === 401 || res.status === 403)
-        throw new RebrickableError('Rebrickable rejected the API key. Check it under More → Rebrickable API key.', res.status)
+        throw new RebrickableError('Rebrickable rejected the API key. Check it under Overview → Settings → Rebrickable API key.', res.status)
       if (res.status === 404) throw new RebrickableError('Not found on Rebrickable.', 404)
       if (res.status === 429) throw new RebrickableError('Rebrickable is limiting requests right now. Tap Try again in a few minutes.', 429)
       throw new RebrickableError(`Rebrickable error (${res.status}).`, res.status)

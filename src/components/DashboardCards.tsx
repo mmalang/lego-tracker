@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
 import { buildDashboard } from '../lib/dashboard'
+import { statusLook } from '../lib/status'
 
 /** Overall progress and the headline numbers. */
 export function DashboardCards({ onShowLocation, onShowMissing }: { onShowLocation: (location: string) => void; onShowMissing: () => void }) {
@@ -11,7 +12,7 @@ export function DashboardCards({ onShowLocation, onShowMissing }: { onShowLocati
     return buildDashboard(sets, parts, rows, orders, history, extras.reduce((n, e) => n + e.qty, 0))
   })
   if (!d) return null
-  if (d.sets === 0) return <p className="card text-zinc-500">Add your sets (Sets → + Add) to see your progress here.</p>
+  if (d.sets === 0) return <p className="card text-zinc-500">Add your sets (Sets → Add set) to see your progress here.</p>
   const pct = Math.round(d.pctRebuilt * 100)
 
   return (
@@ -22,7 +23,7 @@ export function DashboardCards({ onShowLocation, onShowMissing }: { onShowLocati
           <span className="text-sm text-zinc-500">{d.piecesFound.toLocaleString()} of {d.piecesNeeded.toLocaleString()} pieces</span>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-4xl font-extrabold tabular-nums">{pct}%</span>
+          <span className="font-display text-4xl font-bold tabular-nums">{pct}%</span>
           <div className="h-3 flex-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
             <i className={`block h-full rounded-full ${pct === 100 ? 'bg-green-600' : 'bg-red-600'}`} style={{ width: `${pct}%` }} />
           </div>
@@ -40,7 +41,7 @@ export function DashboardCards({ onShowLocation, onShowMissing }: { onShowLocati
       </div>
 
       <div className="card space-y-2">
-        <h3 className="font-semibold">Where things are</h3>
+        <h3 className="font-display text-lg font-semibold">Where things are</h3>
         <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
           {d.byLocation.map((l) => (
             <li key={l.location}>
@@ -66,7 +67,7 @@ export function DashboardCards({ onShowLocation, onShowMissing }: { onShowLocati
 function Stat({ value, label, note, onClick }: { value: string | number; label: string; note?: string; onClick?: () => void }) {
   const body = (
     <>
-      <span className="block text-2xl font-extrabold tabular-nums">{value}</span>
+      <span className="block font-display text-2xl font-bold tabular-nums">{value}</span>
       <span className="block text-xs text-zinc-500">{label}</span>
       {note && <span className="mt-1 block text-[11px] leading-tight text-zinc-500">{note}</span>}
     </>
@@ -74,27 +75,14 @@ function Stat({ value, label, note, onClick }: { value: string | number; label: 
   return onClick ? <button className="card p-3 text-left" onClick={onClick}>{body}</button> : <div className="card p-3">{body}</div>
 }
 
-const STATUS_TONE: Record<string, string> = {
-  'Not started': 'bg-zinc-300 dark:bg-zinc-600',
-  Sorting: 'bg-amber-400',
-  Building: 'bg-blue-500',
-  'Complete (missing pieces)': 'bg-orange-500',
-  Complete: 'bg-green-600',
-}
-
-/** Sets by status as one stacked bar, with a legend that wraps. */
-function StatusBar({ byStatus, total }: { byStatus: { status: string; count: number }[]; total: number }) {
+/** Sets by status, as a legend of coloured dots (the bar above already shows pieces). */
+function StatusBar({ byStatus }: { byStatus: { status: string; count: number }[]; total: number }) {
   const shown = byStatus.filter((s) => s.count > 0)
   return (
-    <div className="space-y-1.5 pt-1">
-      <div className="flex h-2.5 overflow-hidden rounded-full">
-        {shown.map((s) => <i key={s.status} className={STATUS_TONE[s.status]} style={{ width: `${(s.count / total) * 100}%` }} title={`${s.status}: ${s.count}`} />)}
-      </div>
-      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
-        {shown.map((s) => (
-          <li key={s.status} className="flex items-center gap-1.5"><i className={`inline-block h-2.5 w-2.5 rounded-sm ${STATUS_TONE[s.status]}`} />{s.status} {s.count}</li>
-        ))}
-      </ul>
-    </div>
+    <ul className="flex flex-wrap gap-x-3.5 gap-y-1 pt-1 text-[13px] text-zinc-700 dark:text-zinc-300" aria-label="Sets by status">
+      {shown.map((s) => (
+        <li key={s.status} className="flex items-center gap-1.5"><i className={`inline-block h-2 w-2 rounded-full ${statusLook(s.status).dot}`} />{statusLook(s.status).short} <b className="tabular-nums">{s.count}</b></li>
+      ))}
+    </ul>
   )
 }

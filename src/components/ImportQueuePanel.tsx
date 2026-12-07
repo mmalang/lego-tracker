@@ -89,7 +89,7 @@ function AttentionRow({ item }: { item: QueueItem }) {
 function label(i: QueueItem): string {
   switch (i.status) {
     case 'choose': return 'several versions, pick yours'
-    case 'not-found': return 'not found on Rebrickable (add it by hand from + Add)'
+    case 'not-found': return 'not found on Rebrickable (add it by hand from Add set)'
     case 'already-have': return 'already in your collection'
     case 'error': return i.message ?? 'something went wrong'
     default: return ''

@@ -31,7 +31,7 @@ test('take a photo, see best matches, jump to where it goes', async ({ page }) =
 
   await page.route('https://img.test/**', (route) => route.fulfill({ body: TALL, contentType: 'image/png' }))
   await page.goto('/')
-  await page.getByRole('button', { name: '+ Add' }).click()
+  await page.getByRole('button', { name: 'Add set' }).click()
   await page.getByLabel('Set number').fill('90001')
   await page.getByRole('button', { name: 'Look up' }).click()
   await page.locator('section[aria-label="Add sets"]').getByRole('button', { name: 'Add', exact: true }).click()

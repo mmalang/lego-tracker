@@ -1,3 +1,4 @@
+import { ScreenHeader } from '../components/ScreenHeader'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type LegoSet, type SetPart } from '../db/schema'
@@ -37,7 +38,7 @@ function useCollection() {
   })
 }
 
-export function FindPieceScreen() {
+export function FindPieceScreen({ onOpenBackup }: { onOpenBackup: () => void }) {
   const data = useCollection()
   const { categoryNames, colors } = useCatalog()
   const [query, setQuery] = useState('')
@@ -61,8 +62,8 @@ export function FindPieceScreen() {
   if (data.sets.length === 0) {
     return (
       <section>
-        <h1 className="mb-4 text-2xl font-bold">Find Piece</h1>
-        <p className="card text-zinc-500">Add your sets first (Sets → + Add). Find Piece then shows which of your sets each loose piece belongs to.</p>
+        <h1 className="title mb-4">Find Piece</h1>
+        <p className="card text-zinc-500">Add your sets first (Sets → Add set). Find Piece then shows which of your sets each loose piece belongs to.</p>
       </section>
     )
   }
@@ -123,12 +124,12 @@ export function FindPieceScreen() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-2xl font-bold">Find Piece</h1>
+      <ScreenHeader title="Find Piece" onOpenBackup={onOpenBackup} />
       {cameraInput}
       <div className="flex gap-2">
         <div className="min-w-0 flex-1"><SearchBox value={query} onChange={setQuery} /></div>
         <button className="btn-secondary min-h-11 shrink-0 px-3" onClick={takePhoto} aria-label="Identify a piece from a photo">
-          <span aria-hidden="true">📷</span> Photo
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg> Photo
         </button>
       </div>
 
@@ -151,14 +152,14 @@ export function FindPieceScreen() {
         <>
           <RecentRow recent={data.recent} pieces={pieces} onPick={(r) => go({ kind: 'piece', family: r.family, colorId: r.colorId })} />
           <div>
-            <h2 className="mb-2 font-bold">Browse by shape</h2>
+            <h2 className="mb-2 font-display text-lg font-semibold">Browse by shape</h2>
             <div className="grid grid-cols-2 gap-2">
               {categoriesInUse(pieces.values()).map((c) => (
                 <button key={String(c.categoryId)} className="card flex items-center gap-3 p-3 text-left" onClick={() => go({ kind: 'category', categoryId: c.categoryId })}>
                   <PartImage url={c.imageUrl} size={44} />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold">{categoryNames.get(c.categoryId ?? -1) ?? 'Other parts'}</span>
-                    <span className="block text-xs text-zinc-500">{c.pieces} shapes · {c.remaining.toLocaleString()} to find</span>
+                    <span className="line-clamp-2 block text-sm leading-snug font-semibold break-words">{categoryNames.get(c.categoryId ?? -1) ?? 'Other parts'}</span>
+                    <span className="block text-xs text-zinc-600 dark:text-zinc-400">{c.pieces} {c.pieces === 1 ? 'shape' : 'shapes'} · {c.remaining.toLocaleString()} to find</span>
                   </span>
                 </button>
               ))}
@@ -185,7 +186,7 @@ function PhotoView({ state, onBack, onRetake, onPick }: { state: PhotoState | nu
     <section className="space-y-4">
       <div className="flex gap-2">
         <button className="btn-secondary min-h-11 px-3" onClick={onBack}>‹ Back</button>
-        <button className="btn-secondary min-h-11 px-3" onClick={onRetake}><span aria-hidden="true">📷</span> New photo</button>
+        <button className="btn-secondary min-h-11 px-3" onClick={onRetake}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg> New photo</button>
       </div>
       <div className="flex items-center gap-3">
         <img src={state.previewUrl} alt="Your photo" className="h-32 w-32 shrink-0 rounded-xl bg-zinc-100 object-contain ring-1 ring-zinc-200 dark:bg-zinc-800 dark:ring-zinc-700" />
@@ -277,7 +278,7 @@ function RecentRow({ recent, pieces, onPick }: { recent: Recent[]; pieces: Map<s
   if (!items.length) return null
   return (
     <div>
-      <h2 className="mb-2 font-bold">Recently found</h2>
+      <h2 className="mb-2 font-display text-lg font-semibold">Recently found</h2>
       <div className="flex gap-2 overflow-x-auto pb-1">
         {items.map(({ r, p, c }) => (
           <button key={`${r.family}:${r.colorId}`} className="card flex w-24 shrink-0 flex-col items-center gap-1 p-2 text-center" onClick={() => onPick(r)}>
