@@ -100,3 +100,36 @@ export function suggestStatus(status: string, found: number, needed: number, onO
     return { to: 'Complete (missing pieces)', why: 'Everything not found yet is on order' }
   return null
 }
+
+/** Where each section, card and line sat when the list was first shown. */
+export interface FrozenOrder { sections: Map<string, number>; cards: Map<string, number>; lines: Map<string, number> }
+
+export function freezeOrder(sections: Section[]): FrozenOrder {
+  const o: FrozenOrder = { sections: new Map(), cards: new Map(), lines: new Map() }
+  sections.forEach((s, i) => {
+    o.sections.set(s.key, i)
+    s.cards.forEach((c, j) => {
+      o.cards.set(`${s.key}|${c.key}`, j)
+      c.lines.forEach((l, k) => o.lines.set(`${s.key}|${c.key}|${l.id}`, k))
+    })
+  })
+  return o
+}
+
+/**
+ * Keeps sections, cards and lines where they were when the list was first
+ * shown, so the piece you just tapped doesn't jump away. groupParts puts
+ * finished parts last; that order only refreshes the next time the set opens.
+ * Anything new goes after what was already there.
+ */
+export function applyOrder(sections: Section[], o: FrozenOrder): Section[] {
+  const at = (m: Map<string, number>, k: string) => m.get(k) ?? Number.MAX_SAFE_INTEGER
+  return [...sections]
+    .map((s) => ({
+      ...s,
+      cards: [...s.cards]
+        .map((c) => ({ ...c, lines: [...c.lines].sort((a, b) => at(o.lines, `${s.key}|${c.key}|${a.id}`) - at(o.lines, `${s.key}|${c.key}|${b.id}`)) }))
+        .sort((a, b) => at(o.cards, `${s.key}|${a.key}`) - at(o.cards, `${s.key}|${b.key}`)),
+    }))
+    .sort((a, b) => at(o.sections, a.key) - at(o.sections, b.key))
+}
