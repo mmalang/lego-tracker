@@ -133,7 +133,19 @@ export async function markAllFound(setId: string): Promise<CountChange[]> {
   return changes
 }
 
-/** Reverses changes returned by adjustFound / markAllFound. */
+/** Sets every line of a set (spares too) back to 0 found. Returns the changes so they can be undone. */
+export async function resetFound(setId: string): Promise<CountChange[]> {
+  const parts = await db.parts.where('setId').equals(setId).toArray()
+  const changes: CountChange[] = []
+  for (const p of parts) {
+    if (p.qtyFound === 0) continue
+    const applied = await adjustFound(p.id, -p.qtyFound)
+    if (applied) changes.push({ partId: p.id, applied })
+  }
+  return changes
+}
+
+/** Reverses changes returned by adjustFound / markAllFound / resetFound. */
 export async function undoChanges(changes: CountChange[]): Promise<void> {
   for (const c of [...changes].reverse()) await adjustFound(c.partId, -c.applied)
 }

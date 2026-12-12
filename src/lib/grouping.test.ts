@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupParts, suggestStatus } from './grouping'
+import { applyOrder, freezeOrder, groupParts, suggestStatus } from './grouping'
 import type { SetPart } from '../db/schema'
 import { part } from '../db/fixtures'
 
@@ -59,5 +59,27 @@ describe('suggestStatus', () => {
     expect(suggestStatus('Building', 8, 10, 2)?.to).toBe('Complete (missing pieces)')
     expect(suggestStatus('Building', 8, 10, 1)).toBeNull()
     expect(suggestStatus('Complete (missing pieces)', 8, 10, 2)).toBeNull()
+  })
+})
+
+describe('applyOrder keeps the list steady while counting', () => {
+  it('keeps a part where it was after it is finished', () => {
+    const before = groupParts(parts, { ...base, mode: 'shape' })
+    const frozen = freezeOrder(before)
+    // Finish the yellow 2x4s: groupParts alone would move that line to the end.
+    const after = parts.map((p) => (p.partNum === '3001' && p.colorId === 14 ? { ...p, qtyFound: 2 } : p))
+    const resorted = groupParts(after, { ...base, mode: 'shape' })
+    const steady = applyOrder(resorted, frozen)
+    const lines = (ss: typeof before) => ss.flatMap((s) => s.cards.flatMap((c) => c.lines.map((l) => l.id)))
+    expect(lines(steady)).toEqual(lines(before))
+    expect(steady.map((s) => s.key)).toEqual(before.map((s) => s.key))
+    // ...while the counts are the new ones.
+    expect(steady.flatMap((s) => s.cards.flatMap((c) => c.lines)).find((l) => l.colorId === 14)?.qtyFound).toBe(2)
+  })
+
+  it('puts anything new at the end', () => {
+    const frozen = freezeOrder(groupParts(parts.slice(0, 2), { ...base, mode: 'shape' }))
+    const steady = applyOrder(groupParts(parts, { ...base, mode: 'shape' }), frozen)
+    expect(steady[0].cards[0].lines.slice(0, 2).map((l) => l.colorName).sort()).toEqual(['Red', 'White'])
   })
 })

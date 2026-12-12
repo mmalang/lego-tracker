@@ -238,3 +238,16 @@ describe('progressOf', () => {
     ])).toEqual({ needed: 8, found: 5, pct: 5 / 8 })
   })
 })
+
+describe('resetFound', () => {
+  it('sets every line back to 0 and can be undone', async () => {
+    const { markAllFound, resetFound, undoChanges } = await import('./sets')
+    const setId = await addSet(sampleSet, [part('3001', 4, 4, 1), part('3003', 15, 2, 2), { ...part('3004', 4, 1, 1), isSpare: true }])
+    await markAllFound(setId)
+    const changes = await resetFound(setId)
+    expect((await db.parts.where('setId').equals(setId).toArray()).every((p) => p.qtyFound === 0)).toBe(true)
+    expect(changes.length).toBe(3)
+    await undoChanges(changes)
+    expect((await db.parts.where('setId').equals(setId).toArray()).map((p) => p.qtyFound).sort()).toEqual([1, 2, 4])
+  })
+})

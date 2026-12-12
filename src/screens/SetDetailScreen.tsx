@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, SET_LOCATIONS, SET_STATUSES, type SetLocation, type SetPart, type SetStatus } from '../db/schema'
-import { adjustFound, deleteSet, markAllFound, progressOf, restoreSet, setFound, undoChanges, updateSet } from '../db/sets'
-import { groupParts, suggestStatus, type GroupMode, type PartCard, type Section } from '../lib/grouping'
+import { adjustFound, deleteSet, markAllFound, progressOf, resetFound, restoreSet, setFound, undoChanges, updateSet } from '../db/sets'
+import { applyOrder, freezeOrder, groupParts, suggestStatus, type FrozenOrder, type GroupMode, type PartCard, type Section } from '../lib/grouping'
 import { useCatalog } from '../components/useCatalog'
 import { useToast } from '../components/Toast'
 import { PartImage, Swatch } from '../components/PartImage'
@@ -27,10 +27,16 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
   const toast = useToast()
 
   const savePrefs = (p: Partial<Prefs>) => db.meta.put({ key: PREFS_KEY, value: { ...prefs, ...p } })
-  const sections = useMemo(
-    () => (parts && prefs ? groupParts(parts, { ...prefs, categoryNames }) : []),
-    [parts, prefs, categoryNames],
-  )
+  // The list keeps the order it had when it was first shown (or when the grouping
+  // changed), so a part you tap doesn't jump to the bottom when it's finished.
+  const frozen = useRef<{ sig: string; order: FrozenOrder } | null>(null)
+  const sections = useMemo(() => {
+    if (!parts || !prefs) return []
+    const fresh = groupParts(parts, { ...prefs, categoryNames })
+    const sig = `${prefs.mode}|${prefs.showSpares}|${prefs.showStickers}|${categoryNames.size}`
+    if (frozen.current?.sig !== sig) frozen.current = { sig, order: freezeOrder(fresh) }
+    return applyOrder(fresh, frozen.current.order)
+  }, [parts, prefs, categoryNames])
 
   if (set === undefined || !parts || !prefs) return null
   if (!set || set.deletedAt) {
@@ -65,6 +71,12 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
     if (!confirm(`Mark all ${progress.needed - progress.found} remaining pieces in ${set!.name} as found?`)) return
     const changes = await markAllFound(setId)
     toast({ text: `Marked ${changes.reduce((n, c) => n + c.applied, 0)} pieces found`, onAction: () => undoChanges(changes) })
+  }
+
+  async function onReset() {
+    if (!confirm(`Reset all pieces in ${set!.name} to 0 found?`)) return
+    const changes = await resetFound(setId)
+    toast({ text: `Reset ${changes.reduce((n, c) => n - c.applied, 0)} pieces to 0`, onAction: () => undoChanges(changes) })
   }
 
   async function onDelete() {
@@ -119,21 +131,34 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
       </div>
 
       {progress.needed > 0 && (
-        <div>
+        <div className="space-y-2">
           <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
             <i className={`block h-full rounded-full ${statusLook(set.status).dot}`} style={{ width: `${pct}%` }} />
           </div>
-          <div className="mt-1 flex justify-between text-sm text-zinc-500">
-            <span>{progress.found.toLocaleString()} of {progress.needed.toLocaleString()} pieces · {pct}%</span>
-            <span>{(progress.needed - progress.found).toLocaleString()} to go</span>
+          {/* Always the same height, so nothing below moves when the suggestion appears. */}
+          <div className="flex min-h-11 items-center justify-between gap-3 text-sm">
+            {suggestion ? (
+              <>
+                <span role="status" className="min-w-0 font-semibold text-green-800 dark:text-green-300">{suggestion.why}.</span>
+                <button className="btn-primary min-h-11 shrink-0 px-3 text-sm" onClick={() => updateSet(setId, { status: suggestion.to })}>Mark {suggestion.to === 'Complete' ? 'complete' : 'complete (missing)'}</button>
+              </>
+            ) : (
+              <>
+                <span className="text-zinc-600 dark:text-zinc-400">{progress.found.toLocaleString()} of {progress.needed.toLocaleString()} pieces · {pct}%</span>
+                <span className="text-zinc-600 dark:text-zinc-400">{(progress.needed - progress.found).toLocaleString()} to go</span>
+              </>
+            )}
           </div>
-        </div>
-      )}
-
-      {suggestion && (
-        <div role="status" className="flex items-center gap-3 rounded-2xl bg-green-50 p-3 text-green-950 dark:bg-green-950 dark:text-green-100">
-          <span className="flex-1 text-sm"><b>{suggestion.why}.</b> Mark this set {suggestion.to}?</span>
-          <button className="btn-primary" onClick={() => updateSet(setId, { status: suggestion.to })}>Mark {suggestion.to}</button>
+          <div className="grid grid-cols-2 gap-2">
+            <button className="btn-secondary min-h-11 gap-1.5 text-sm" onClick={onMarkAll} disabled={progress.found >= progress.needed}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
+              Mark all found
+            </button>
+            <button className="btn-secondary min-h-11 gap-1.5 text-sm" onClick={onReset} disabled={!parts.some((p) => p.qtyFound > 0)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+              Reset to 0
+            </button>
+          </div>
         </div>
       )}
 
@@ -169,8 +194,7 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
             {sections.map((s) => <SectionView key={s.key} section={s} mode={prefs.mode} onChange={change} onExact={setExact} />)}
           </div>
 
-          <div className="space-y-2 pt-2">
-            {progress.found < progress.needed && <button className="btn-secondary w-full" onClick={onMarkAll}>Mark all found</button>}
+          <div className="pt-2">
             <OfflineImagesButton parts={parts} />
           </div>
         </>
