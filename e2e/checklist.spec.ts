@@ -30,3 +30,21 @@ test('the list stays put while counting; mark all and reset', async ({ page }) =
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByText('All pieces found.')).toBeVisible()
 })
+
+test('mark all of one piece found in one tap', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Add set' }).click()
+  await page.getByLabel('Set number').fill('90001')
+  await page.getByRole('button', { name: 'Look up' }).click()
+  await page.locator('section[aria-label="Add sets"]').getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByText('1 set · 0% of pieces found')).toBeVisible()
+  await page.locator('main li').getByText('Harbour Lighthouse').click()
+
+  const row = page.getByLabel('Found one Brick 1 x 2, Red')
+  await page.getByRole('button', { name: 'All 6 found: Brick 1 x 2, Red' }).click()
+  await expect(row).toBeDisabled()
+  await expect(page.getByText('6 of 39 pieces')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'All 6 found: Brick 1 x 2, Red' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText('0 of 39 pieces')).toBeVisible()
+})

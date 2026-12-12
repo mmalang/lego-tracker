@@ -297,6 +297,17 @@ function LineRow({ p, showColour, onChange, onExact }: {
           <button className="h-11 w-11 text-2xl font-semibold text-zinc-500 disabled:opacity-30" onClick={() => onChange(p, 1)} disabled={done} aria-label="One more">+</button>
         </div>
       )}
+      {/* All of this piece at once (e.g. 6 of 6), instead of tapping + six times. Same width either way, so the row doesn't shift. */}
+      {!editing && (
+        p.qtyNeeded > 1 && !done ? (
+          <button className="h-11 w-12 shrink-0 rounded-xl bg-green-100 text-sm font-bold text-green-900 dark:bg-green-950 dark:text-green-200"
+            onClick={() => onExact(p, p.qtyNeeded)} aria-label={`All ${p.qtyNeeded} found: ${p.partName}, ${p.colorName}`}>
+            All
+          </button>
+        ) : (
+          <span className="w-12 shrink-0" aria-hidden="true" />
+        )
+      )}
     </div>
   )
 }
