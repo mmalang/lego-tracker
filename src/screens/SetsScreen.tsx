@@ -30,7 +30,8 @@ export function SetsScreen({ onOpenBackup }: { onOpenBackup: () => void }) {
 
   // The phone's back gesture closes the set detail instead of leaving the app.
   useEffect(() => {
-    const onPop = () => setOpenId(null)
+    // Read the state rather than always closing: closing a piece pop-up also goes back one step.
+    const onPop = () => setOpenId((history.state?.set as string | undefined) ?? null)
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])

@@ -1,3 +1,4 @@
+import { ViewablePartImage } from '../components/PartViewer'
 import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, SET_LOCATIONS, SET_STATUSES, type SetLocation, type SetPart, type SetStatus } from '../db/schema'
@@ -5,7 +6,7 @@ import { adjustFound, deleteSet, markAllFound, progressOf, resetFound, restoreSe
 import { applyOrder, freezeOrder, groupParts, suggestStatus, type FrozenOrder, type GroupMode, type PartCard, type Section } from '../lib/grouping'
 import { useCatalog } from '../components/useCatalog'
 import { useToast } from '../components/Toast'
-import { PartImage, Swatch } from '../components/PartImage'
+import { Swatch } from '../components/PartImage'
 import { SetThumb } from '../components/SetThumb'
 import { locationLabel, statusLook } from '../lib/status'
 
@@ -248,7 +249,8 @@ function CardView({ card, mode, onChange, onExact }: {
   return (
     <div className="card p-2.5">
       <div className="flex items-center gap-3">
-        <PartImage url={card.imageUrl} rgb={mode === 'colour' ? first.colorRgb : undefined} />
+        <ViewablePartImage size={56} showColour={mode === 'colour'}
+          part={{ partNum: card.partNum, blPartId: first.blPartId, family: first.family, partName: card.partName, imageUrl: card.imageUrl, colorId: first.colorId, colorName: first.colorName, colorRgb: first.colorRgb }} />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold">{card.partName}</div>
           <div className="text-xs text-zinc-500">
