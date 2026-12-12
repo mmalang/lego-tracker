@@ -1,3 +1,4 @@
+import { ViewablePartImage } from '../components/PartViewer'
 import { SetThumb } from '../components/SetThumb'
 import { ScreenHeader } from '../components/ScreenHeader'
 import { useMemo, useRef, useState } from 'react'
@@ -198,7 +199,7 @@ function BySet({ lines, orders, selected, toggle, onReceive, onInstall, onCancel
                 <div key={l.line.id} className="card p-2">
                   <div className="flex items-center gap-2">
                     <Check on={selected.has(l.line.id)} onChange={(v) => toggle([l.line.id], v)} label={`Select ${l.line.partName}, ${l.line.colorName}`} />
-                    <PartImage url={l.line.imageUrl} rgb={l.line.colorRgb} size={44} />
+                    <ViewablePartImage size={44} part={l.line} />
                     <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(open === l.line.id ? null : l.line.id)} aria-expanded={open === l.line.id}>
                       <div className="text-sm font-semibold">{l.shortfall || l.ordered + l.received} × {l.line.partName}</div>
                       <div className="mb-1 flex items-center gap-1 text-xs text-zinc-500">
@@ -255,7 +256,7 @@ function ByPart({ lines, selected, toggle }: { lines: MissingLine[]; selected: S
         return (
           <li key={g.key} className="card flex items-center gap-2 p-2">
             <Check on={ids.every((id) => selected.has(id))} onChange={(v) => toggle(ids, v)} label={`Select ${g.partName}, ${g.colorName}`} />
-            <PartImage url={g.imageUrl} rgb={g.colorRgb} size={44} />
+            <ViewablePartImage size={44} part={{ ...g.lines[0].line, imageUrl: g.imageUrl }} />
             <div className="min-w-0 flex-1">
               <div className="text-sm font-semibold">{g.needed + g.ordered + g.received} × {g.partName}</div>
               <div className="mb-1 flex items-center gap-1 text-xs text-zinc-500"><Swatch rgb={g.colorRgb} size={12} />{g.colorName} · {g.lines.map((l) => l.set.name).join(', ')}</div>

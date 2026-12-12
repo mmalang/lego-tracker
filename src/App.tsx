@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { TabBar, type Tab } from './components/TabBar'
 import { ToastProvider } from './components/Toast'
+import { PartViewerProvider } from './components/PartViewer'
 import { requestPersistentStorage } from './db/backup'
 import { setSetting } from './db/meta'
 import { purgeDeletedSets } from './db/sets'
@@ -35,6 +36,7 @@ export default function App() {
 
   return (
     <ToastProvider>
+    <PartViewerProvider>
     <div className="mx-auto flex min-h-full max-w-xl flex-col">
       <main className="flex-1 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-28">
         {settings ? (
@@ -60,6 +62,7 @@ export default function App() {
       </main>
       <TabBar active={tab} onChange={changeTab} />
     </div>
+    </PartViewerProvider>
     </ToastProvider>
   )
 }

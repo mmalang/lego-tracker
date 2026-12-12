@@ -1,3 +1,4 @@
+import { ViewablePartImage } from '../components/PartViewer'
 import { ScreenHeader } from '../components/ScreenHeader'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -206,7 +207,8 @@ function PhotoView({ state, onBack, onRetake, onPick }: { state: PhotoState | nu
           {state.matches.map((m, i) => (
             <li key={m.guess.id}>
               <div className={`card flex gap-3 ${i === 0 && m.piece ? 'ring-2 ring-red-600' : ''}`}>
-                <PartImage url={m.guess.imageUrl ?? m.piece?.imageUrl ?? null} rgb={m.colourRgb ?? undefined} size={64} />
+                <ViewablePartImage size={64}
+                  part={{ partNum: m.guess.id, blPartId: m.guess.id, family: m.piece?.family, partName: m.guess.name, imageUrl: m.guess.imageUrl ?? m.piece?.imageUrl ?? null, colorId: m.colorId, colorName: m.colourName, colorRgb: m.colourRgb }} />
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="font-semibold leading-tight">{m.guess.name}</div>
                   <div className="text-xs text-zinc-500">
@@ -357,7 +359,8 @@ function PieceView({ piece, colorId, showOtherColours, colors, data, onBack, onC
       <button className="btn-secondary min-h-11 px-3" onClick={onBack}>‹ Back</button>
 
       <div className="flex items-center gap-3">
-        <PartImage url={colour?.imageUrl ?? piece.imageUrl} rgb={colorId === null ? undefined : colourRgb} size={88} />
+        <ViewablePartImage size={88} showColour={colorId !== null}
+          part={{ partNum: piece.partNums[0] ?? piece.family, family: piece.family, partName: piece.name, imageUrl: colour?.imageUrl ?? piece.imageUrl, colorId, colorName: colorId === null ? null : colourName, colorRgb: colorId === null ? null : colourRgb }} />
         <div className="min-w-0">
           <h1 className="text-xl font-bold leading-tight">{piece.name}</h1>
           <p className="text-sm text-zinc-500">{piece.partNums.join(', ')}</p>

@@ -43,6 +43,8 @@ One-time setup: on GitHub, **Settings → Pages → Build and deployment → Sou
 
 - [x] **Photo lookup** — Find Piece → 📷 Photo: Brickognize suggests its top 3 parts and colour; pieces from your sets first, with how many are still needed, one tap to "where does it go". Needs internet
 
+- [x] **Piece viewer** — tap any part picture (set page, Find Piece, Missing) for a big, pinch-to-zoom picture and a 3D model you can turn. 3D models from the LDraw parts library (ldraw.org, CC BY 2.0) via a public GitHub mirror; newer parts may be missing
+
 Next release: see [`BACKLOG.md`](BACKLOG.md) (cloud sync and sign-in first).
 
 ## Layout
