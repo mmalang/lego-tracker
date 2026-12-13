@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, SET_LOCATIONS, SET_STATUSES, type SetLocation, type SetPart, type SetStatus } from '../db/schema'
 import { adjustFound, deleteSet, markAllFound, progressOf, resetFound, restoreSet, setFound, undoChanges, updateSet } from '../db/sets'
-import { applyOrder, freezeOrder, groupParts, suggestStatus, type FrozenOrder, type GroupMode, type PartCard, type Section } from '../lib/grouping'
+import { applyOrder, freezeOrder, groupParts, matchesFilter, suggestStatus, type FrozenOrder, type GroupMode, type PartCard, type PieceFilter, type Section } from '../lib/grouping'
 import { useCatalog } from '../components/useCatalog'
 import { useToast } from '../components/Toast'
 import { Swatch } from '../components/PartImage'
@@ -11,8 +11,9 @@ import { SetThumb } from '../components/SetThumb'
 import { locationLabel, statusLook } from '../lib/status'
 
 const PREFS_KEY = 'checklistPrefs'
-interface Prefs { mode: GroupMode; showSpares: boolean; showStickers: boolean }
-const DEFAULT_PREFS: Prefs = { mode: 'shape', showSpares: false, showStickers: false }
+interface Prefs { mode: GroupMode; showSpares: boolean; showStickers: boolean; filter: PieceFilter }
+const DEFAULT_PREFS: Prefs = { mode: 'shape', showSpares: false, showStickers: false, filter: 'all' }
+const FILTERS: { key: PieceFilter; label: string }[] = [{ key: 'all', label: 'All' }, { key: 'missing', label: 'Missing' }, { key: 'found', label: 'Found' }]
 
 export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () => void }) {
   const set = useLiveQuery(() => db.sets.get(setId), [setId])
@@ -29,15 +30,19 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
 
   const savePrefs = (p: Partial<Prefs>) => db.meta.put({ key: PREFS_KEY, value: { ...prefs, ...p } })
   // The list keeps the order it had when it was first shown (or when the grouping
-  // changed), so a part you tap doesn't jump to the bottom when it's finished.
-  const frozen = useRef<{ sig: string; order: FrozenOrder } | null>(null)
+  // or filter changed), so a part you tap doesn't jump to the bottom when it's finished.
+  // The same goes for the Missing/Found filter: which pieces it shows is decided when
+  // you pick it, so a piece you mark found stays put (ticked) instead of vanishing.
+  const frozen = useRef<{ sig: string; keep: Set<string>; order: FrozenOrder } | null>(null)
   const sections = useMemo(() => {
     if (!parts || !prefs) return []
-    const fresh = groupParts(parts, { ...prefs, categoryNames })
-    const sig = `${prefs.mode}|${prefs.showSpares}|${prefs.showStickers}|${categoryNames.size}`
-    if (frozen.current?.sig !== sig) frozen.current = { sig, order: freezeOrder(fresh) }
-    return applyOrder(fresh, frozen.current.order)
-  }, [parts, prefs, categoryNames])
+    const sig = `${setId}|${prefs.mode}|${prefs.showSpares}|${prefs.showStickers}|${prefs.filter}|${categoryNames.size}`
+    if (frozen.current?.sig !== sig) {
+      const keep = new Set(parts.filter((p) => matchesFilter(p, prefs.filter)).map((p) => p.id))
+      frozen.current = { sig, keep, order: freezeOrder(groupParts(parts, { ...prefs, categoryNames, keep })) }
+    }
+    return applyOrder(groupParts(parts, { ...prefs, categoryNames, keep: frozen.current.keep }), frozen.current.order)
+  }, [setId, parts, prefs, categoryNames])
 
   if (set === undefined || !parts || !prefs) return null
   if (!set || set.deletedAt) {
@@ -191,9 +196,26 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
             <Toggle label="Stickers" on={prefs.showStickers} set={(v) => savePrefs({ showStickers: v })} />
           </div>
 
-          <div className="space-y-5">
-            {sections.map((s) => <SectionView key={s.key} section={s} mode={prefs.mode} onChange={change} onExact={setExact} />)}
+          <div className="grid grid-cols-3 rounded-xl bg-zinc-100 p-1 text-sm dark:bg-zinc-800" role="group" aria-label="Show pieces">
+            {FILTERS.map((f) => (
+              <button key={f.key} aria-pressed={prefs.filter === f.key} onClick={() => savePrefs({ filter: f.key })}
+                className={`min-h-11 rounded-lg font-semibold ${prefs.filter === f.key ? 'bg-white shadow dark:bg-zinc-900' : 'text-zinc-500'}`}>
+                {f.label}
+              </button>
+            ))}
           </div>
+
+          {sections.length === 0 ? (
+            <p className="card text-zinc-500">
+              {prefs.filter === 'missing' ? 'Nothing missing: every piece in this set is found.' : prefs.filter === 'found' ? 'No pieces fully found yet.' : 'No pieces to show. Try turning on Spares or Stickers.'}
+            </p>
+          ) : (
+            <div className="space-y-5">
+              {sections.map((s) => (
+                <SectionView key={`${prefs.filter}|${s.key}`} section={s} mode={prefs.mode} startOpen={prefs.filter !== 'all'} onChange={change} onExact={setExact} />
+              ))}
+            </div>
+          )}
 
           <div className="pt-2">
             <OfflineImagesButton parts={parts} />
@@ -218,11 +240,13 @@ function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boole
   )
 }
 
-function SectionView({ section, mode, onChange, onExact }: {
-  section: Section; mode: GroupMode; onChange: (p: SetPart, d: number) => void; onExact: (p: SetPart, q: number) => void
+function SectionView({ section, mode, startOpen, onChange, onExact }: {
+  section: Section; mode: GroupMode; startOpen: boolean; onChange: (p: SetPart, d: number) => void; onExact: (p: SetPart, q: number) => void
 }) {
   const complete = section.needed > 0 && section.found >= section.needed
-  const [open, setOpen] = useState(!complete)
+  // With a filter on, you chose to see these pieces, so every section starts open
+  // (otherwise the Found view would open with everything folded away).
+  const [open, setOpen] = useState(startOpen || !complete)
   return (
     <div>
       <button className="mb-2 flex w-full items-center gap-2 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyOrder, freezeOrder, groupParts, suggestStatus } from './grouping'
+import { applyOrder, freezeOrder, groupParts, matchesFilter, suggestStatus } from './grouping'
 import type { SetPart } from '../db/schema'
 import { part } from '../db/fixtures'
 
@@ -81,5 +81,28 @@ describe('applyOrder keeps the list steady while counting', () => {
     const frozen = freezeOrder(groupParts(parts.slice(0, 2), { ...base, mode: 'shape' }))
     const steady = applyOrder(groupParts(parts, { ...base, mode: 'shape' }), frozen)
     expect(steady[0].cards[0].lines.slice(0, 2).map((l) => l.colorName).sort()).toEqual(['Red', 'White'])
+  })
+})
+
+describe('Missing / Found filter', () => {
+  const ids = (s: ReturnType<typeof groupParts>) => s.flatMap((x) => x.cards.flatMap((c) => c.lines.map((l) => `${l.partNum}:${l.colorName}`))).sort()
+  it('counts partly found pieces as missing', () => {
+    expect(matchesFilter(parts[0], 'missing')).toBe(true) // 3 of 4
+    expect(matchesFilter(parts[0], 'found')).toBe(false)
+    expect(matchesFilter(parts[1], 'found')).toBe(true) // 8 of 8
+    expect(matchesFilter(parts[1], 'all')).toBe(true)
+  })
+  it('shows only missing pieces', () => {
+    expect(ids(groupParts(parts, { ...base, mode: 'shape', filter: 'missing' }))).toEqual(['3001:Red', '3001:Yellow', '973:Red'])
+  })
+  it('shows only found pieces, and drops sections with none', () => {
+    const s = groupParts(parts, { ...base, mode: 'shape', filter: 'found' })
+    expect(ids(s)).toEqual(['3001:White', '3069b:Red'])
+    expect(s.map((x) => x.title)).not.toContain('Minifig: Keeper')
+  })
+  it('keeps a snapshot of pieces in view even after they change', () => {
+    const keep = new Set(parts.filter((p) => matchesFilter(p, 'missing')).map((p) => p.id))
+    const nowFound = parts.map((p) => (p.partNum === '3001' && p.colorName === 'Red' ? { ...p, qtyFound: 4 } : p))
+    expect(ids(groupParts(nowFound, { ...base, mode: 'shape', filter: 'missing', keep }))).toContain('3001:Red')
   })
 })
