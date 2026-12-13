@@ -22,11 +22,30 @@ export interface Section {
   needed: number
 }
 
+export type PieceFilter = 'all' | 'missing' | 'found'
+
+/**
+ * Missing = at least one still to find (partly found counts as missing).
+ * Found = every piece of that part and colour is found.
+ */
+export function matchesFilter(p: SetPart, filter: PieceFilter): boolean {
+  if (filter === 'missing') return p.qtyFound < p.qtyNeeded
+  if (filter === 'found') return p.qtyFound >= p.qtyNeeded
+  return true
+}
+
 export interface GroupOptions {
   mode: GroupMode
   categoryNames: Map<number, string>
   showSpares: boolean
   showStickers: boolean
+  filter?: PieceFilter
+  /**
+   * Line ids to show, taken when the filter was chosen. Used instead of `filter`
+   * so a piece you've just marked found stays on the Missing list (ticked) until
+   * you change the filter or reopen the set, instead of vanishing under your thumb.
+   */
+  keep?: ReadonlySet<string>
 }
 
 const MINIFIG_PREFIX = 'Minifig: '
@@ -40,7 +59,12 @@ const MINIFIG_PREFIX = 'Minifig: '
  * Sections and cards with something still to find come first; finished ones sink.
  */
 export function groupParts(parts: SetPart[], o: GroupOptions): Section[] {
-  const visible = parts.filter((p) => (o.showSpares || !p.isSpare) && (o.showStickers || !p.isSticker))
+  const visible = parts.filter(
+    (p) =>
+      (o.showSpares || !p.isSpare) &&
+      (o.showStickers || !p.isSticker) &&
+      (o.keep ? o.keep.has(p.id) : matchesFilter(p, o.filter ?? 'all')),
+  )
   const sections = new Map<string, Section>()
   const section = (key: string, title: string, swatch?: string) => {
     let s = sections.get(key)
