@@ -121,7 +121,7 @@ export type StatusSuggestion = { to: 'Complete' | 'Complete (missing pieces)'; w
 export function suggestStatus(status: string, found: number, needed: number, onOrder = 0): StatusSuggestion {
   if (needed > 0 && found >= needed && status !== 'Complete') return { to: 'Complete', why: 'All pieces found' }
   if (needed > 0 && found < needed && found + onOrder >= needed && status !== 'Complete (missing pieces)' && status !== 'Complete')
-    return { to: 'Complete (missing pieces)', why: 'Everything not found yet is on order' }
+    return { to: 'Complete (missing pieces)', why: 'Everything not found is on order or marked missing' }
   return null
 }
 

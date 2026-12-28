@@ -1,12 +1,12 @@
 import { ViewablePartImage } from '../components/PartViewer'
-import { useMemo, useRef, useState } from 'react'
+import { createContext, useContext, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, SET_LOCATIONS, SET_STATUSES, type SetLocation, type SetPart, type SetStatus } from '../db/schema'
-import { adjustFound, deleteSet, markAllFound, progressOf, resetFound, restoreSet, setFound, undoChanges, updateSet } from '../db/sets'
+import { adjustFound, deleteSet, markAllFound, progressOf, resetFound, restoreSet, setFound, setMissing, undoChanges, updateSet } from '../db/sets'
 import { applyOrder, freezeOrder, groupParts, matchesFilter, suggestStatus, type FrozenOrder, type GroupMode, type PartCard, type PieceFilter, type Section } from '../lib/grouping'
 import { useCatalog } from '../components/useCatalog'
 import { useToast } from '../components/Toast'
-import { Swatch } from '../components/PartImage'
+import { PartImage, Swatch } from '../components/PartImage'
 import { SetThumb } from '../components/SetThumb'
 import { locationLabel, statusLook } from '../lib/status'
 
@@ -26,6 +26,7 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
   const { categoryNames } = useCatalog()
   const [tab, setTab] = useState<'parts' | 'history'>('parts')
   const [editing, setEditing] = useState(false)
+  const [sheetId, setSheetId] = useState<string | null>(null)
   const toast = useToast()
 
   const savePrefs = (p: Partial<Prefs>) => db.meta.put({ key: PREFS_KEY, value: { ...prefs, ...p } })
@@ -56,7 +57,11 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
 
   const progress = progressOf(parts)
   const pct = Math.round(progress.pct * 100)
-  const suggestion = suggestStatus(set.status, progress.found, progress.needed, onOrder ?? 0)
+  // Pieces marked missing (broken, lost) aren't looked for, so they don't count as "to find".
+  const markedMissing = parts.reduce((n, p) => (p.isSpare || p.isSticker ? n : n + Math.min(p.qtyMissing ?? 0, p.qtyNeeded - p.qtyFound)), 0)
+  const toFind = progress.needed - progress.found - markedMissing
+  const suggestion = suggestStatus(set.status, progress.found, progress.needed, (onOrder ?? 0) + markedMissing)
+  const sheetPart = sheetId ? parts.find((p) => p.id === sheetId) ?? null : null
 
   async function change(p: SetPart, delta: number) {
     const applied = await adjustFound(p.id, delta)
@@ -151,7 +156,7 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
             ) : (
               <>
                 <span className="text-zinc-600 dark:text-zinc-400">{progress.found.toLocaleString()} of {progress.needed.toLocaleString()} pieces · {pct}%</span>
-                <span className="text-zinc-600 dark:text-zinc-400">{(progress.needed - progress.found).toLocaleString()} to go</span>
+                <span className="text-right text-zinc-600 dark:text-zinc-400">{toFind.toLocaleString()} to find{markedMissing ? <><br /><span className="font-semibold text-orange-800 dark:text-orange-300">{markedMissing} marked missing</span></> : null}</span>
               </>
             )}
           </div>
@@ -210,11 +215,13 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
               {prefs.filter === 'missing' ? 'Nothing missing: every piece in this set is found.' : prefs.filter === 'found' ? 'No pieces fully found yet.' : 'No pieces to show. Try turning on Spares or Stickers.'}
             </p>
           ) : (
-            <div className="space-y-5">
-              {sections.map((s) => (
-                <SectionView key={`${prefs.filter}|${s.key}`} section={s} mode={prefs.mode} startOpen={prefs.filter !== 'all'} onChange={change} onExact={setExact} />
-              ))}
-            </div>
+            <PieceSheetCtx.Provider value={(p) => setSheetId(p.id)}>
+              <div className="space-y-5">
+                {sections.map((s) => (
+                  <SectionView key={`${prefs.filter}|${s.key}`} section={s} mode={prefs.mode} startOpen={prefs.filter !== 'all'} onChange={change} onExact={setExact} />
+                ))}
+              </div>
+            </PieceSheetCtx.Provider>
           )}
 
           <div className="pt-2">
@@ -223,6 +230,7 @@ export function SetDetailScreen({ setId, onBack }: { setId: string; onBack: () =
         </>
       )}
 
+      {sheetPart && <PieceSheet p={sheetPart} onClose={() => setSheetId(null)} />}
     </section>
   )
 }
@@ -290,50 +298,106 @@ function CardView({ card, mode, onChange, onExact }: {
   )
 }
 
+/** Opens the piece sheet (found count + mark missing) for a line. */
+const PieceSheetCtx = createContext<(p: SetPart) => void>(() => undefined)
+
 function LineRow({ p, showColour, onChange, onExact }: {
   p: SetPart; showColour: boolean; onChange: (p: SetPart, d: number) => void; onExact: (p: SetPart, q: number) => void
 }) {
+  const openSheet = useContext(PieceSheetCtx)
+  const missing = Math.min(p.qtyMissing ?? 0, p.qtyNeeded - p.qtyFound)
   const done = p.qtyFound >= p.qtyNeeded
-  const [editing, setEditing] = useState(false)
+  // Found or marked missing: nothing left to look for in the pile.
+  const settled = p.qtyFound + missing >= p.qtyNeeded
   return (
-    <div className={`mt-2 flex items-center gap-2 border-t border-zinc-100 pt-2 dark:border-zinc-800 ${done ? 'opacity-55' : ''}`}>
+    <div className={`mt-2 flex items-center gap-2 border-t border-zinc-100 pt-2 dark:border-zinc-800 ${settled ? 'opacity-55' : ''}`}>
       {/* Tapping the row body adds one: the quickest action at the sorting table. */}
-      <button className="flex min-h-11 flex-1 items-center gap-2 text-left" onClick={() => !done && onChange(p, 1)}
-        aria-label={`Found one ${p.partName}, ${p.colorName}`} disabled={done}>
+      <button className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left" onClick={() => !settled && onChange(p, 1)}
+        aria-label={`Found one ${p.partName}, ${p.colorName}`} disabled={settled}>
         {showColour && <Swatch rgb={p.colorRgb} />}
-        <span className="text-sm">{showColour ? p.colorName : 'Found'}</span>
+        <span className="min-w-0 text-sm leading-tight">
+          {showColour ? p.colorName : 'Found'}
+          {missing > 0 && <span className="block text-xs font-semibold text-orange-800 dark:text-orange-300">{missing} missing</span>}
+        </span>
       </button>
-      {editing ? (
-        <form className="flex items-center gap-1" onSubmit={(e) => {
-          e.preventDefault()
-          const v = Number(new FormData(e.currentTarget).get('qty'))
-          if (Number.isFinite(v)) onExact(p, v)
-          setEditing(false)
-        }}>
-          <input name="qty" type="number" inputMode="numeric" min={0} max={p.qtyNeeded} defaultValue={p.qtyFound} autoFocus
-            className="input w-20 text-center" onBlur={(e) => e.currentTarget.form?.requestSubmit()} aria-label="Exact count" />
-          <span className="text-sm text-zinc-500">/{p.qtyNeeded}</span>
-        </form>
-      ) : (
-        <div className="flex h-11 items-center rounded-xl bg-zinc-100 dark:bg-zinc-800">
-          <button className="h-11 w-11 text-2xl font-semibold text-zinc-500 disabled:opacity-30" onClick={() => onChange(p, -1)} disabled={p.qtyFound === 0} aria-label="One less">−</button>
-          <button className="min-w-14 text-center font-bold tabular-nums" onClick={() => setEditing(true)} aria-label="Type exact count">
-            {done ? '✓ ' : ''}{p.qtyFound}/{p.qtyNeeded}
-          </button>
-          <button className="h-11 w-11 text-2xl font-semibold text-zinc-500 disabled:opacity-30" onClick={() => onChange(p, 1)} disabled={done} aria-label="One more">+</button>
-        </div>
-      )}
+      <div className="flex h-11 items-center rounded-xl bg-zinc-100 dark:bg-zinc-800">
+        <button className="h-11 w-11 text-2xl font-semibold text-zinc-500 disabled:opacity-30" onClick={() => onChange(p, -1)} disabled={p.qtyFound === 0} aria-label="One less">−</button>
+        {/* Tap the count for more: exact number, or mark pieces missing (broken, lost). */}
+        <button className="min-w-14 text-center font-bold tabular-nums" onClick={() => openSheet(p)} aria-label={`More for ${p.partName}, ${p.colorName}: exact count or mark missing`}>
+          {done ? '✓ ' : ''}{p.qtyFound}/{p.qtyNeeded}
+        </button>
+        <button className="h-11 w-11 text-2xl font-semibold text-zinc-500 disabled:opacity-30" onClick={() => onChange(p, 1)} disabled={done} aria-label="One more">+</button>
+      </div>
       {/* All of this piece at once (e.g. 6 of 6), instead of tapping + six times. Same width either way, so the row doesn't shift. */}
-      {!editing && (
-        p.qtyNeeded > 1 && !done ? (
-          <button className="h-11 w-12 shrink-0 rounded-xl bg-green-100 text-sm font-bold text-green-900 dark:bg-green-950 dark:text-green-200"
-            onClick={() => onExact(p, p.qtyNeeded)} aria-label={`All ${p.qtyNeeded} found: ${p.partName}, ${p.colorName}`}>
-            All
-          </button>
-        ) : (
-          <span className="w-12 shrink-0" aria-hidden="true" />
-        )
+      {p.qtyNeeded > 1 && !settled ? (
+        <button className="h-11 w-12 shrink-0 rounded-xl bg-green-100 text-sm font-bold text-green-900 dark:bg-green-950 dark:text-green-200"
+          onClick={() => onExact(p, p.qtyNeeded - missing)} aria-label={`All ${p.qtyNeeded - missing} found: ${p.partName}, ${p.colorName}`}>
+          All
+        </button>
+      ) : (
+        <span className="w-12 shrink-0" aria-hidden="true" />
       )}
+    </div>
+  )
+}
+
+/** One piece: set the exact number found, and mark pieces missing (broken or lost) so you stop looking for them. */
+function PieceSheet({ p, onClose }: { p: SetPart; onClose: () => void }) {
+  const toast = useToast()
+  const missing = Math.min(p.qtyMissing ?? 0, p.qtyNeeded - p.qtyFound)
+  const unaccounted = p.qtyNeeded - p.qtyFound - missing
+  async function found(q: number) {
+    const applied = await setFound(p.id, q)
+    if (applied) toast({ text: `${p.partName}, ${p.colorName} → ${p.qtyFound + applied}/${p.qtyNeeded}`, onAction: () => adjustFound(p.id, -applied).then(() => undefined) })
+  }
+  async function markMissing(q: number) {
+    const before = missing
+    const applied = await setMissing(p.id, q)
+    if (applied) toast({ text: q ? `${q} marked missing: ${p.partName}` : `No longer missing: ${p.partName}`, onAction: () => setMissing(p.id, before).then(() => undefined) })
+  }
+  return (
+    <div className="fixed inset-0 z-40 flex items-end bg-black/40" onClick={onClose}>
+      <div role="dialog" aria-label={`${p.partName}, ${p.colorName}`} onClick={(e) => e.stopPropagation()}
+        className="mx-auto w-full max-w-xl space-y-4 rounded-t-3xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:bg-zinc-900">
+        <div className="flex items-start gap-3">
+          <PartImage url={p.imageUrl} rgb={p.colorRgb} size={56} />
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-lg leading-tight font-bold">{p.partName}</h2>
+            <p className="flex items-center gap-1.5 text-sm text-zinc-600 dark:text-zinc-400"><Swatch rgb={p.colorRgb} size={12} />{p.colorName} · {p.partNum} · needs {p.qtyNeeded}</p>
+          </div>
+          <button className="btn-secondary h-11 w-11 shrink-0 px-0" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+
+        <Counter label="Found" value={p.qtyFound} max={p.qtyNeeded} onSet={found} />
+        <div className="space-y-1.5">
+          <Counter label="Missing or broken" value={missing} max={p.qtyNeeded - p.qtyFound} onSet={markMissing} tone="orange" />
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">
+            Pieces you know won't turn up. They stop counting as "to find" and stay on the Missing list so you can replace them.
+          </p>
+        </div>
+        {unaccounted > 0 && (
+          <button className="btn w-full bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200" onClick={() => markMissing(missing + unaccounted)}>
+            Mark {unaccounted === 1 ? 'it' : `all ${unaccounted} not found`} missing
+          </button>
+        )}
+        <button className="btn-primary w-full" onClick={onClose}>Done</button>
+      </div>
+    </div>
+  )
+}
+
+function Counter({ label, value, max, onSet, tone }: { label: string; value: number; max: number; onSet: (q: number) => void; tone?: 'orange' }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className={`font-semibold ${tone === 'orange' ? 'text-orange-800 dark:text-orange-300' : ''}`}>{label}</span>
+      <div className="flex h-11 items-center rounded-xl bg-zinc-100 dark:bg-zinc-800">
+        <button className="h-11 w-11 text-2xl font-semibold text-zinc-600 disabled:opacity-30" onClick={() => onSet(value - 1)} disabled={value <= 0} aria-label={`${label}: one less`}>−</button>
+        <input type="number" inputMode="numeric" min={0} max={max} defaultValue={value} aria-label={label} key={value}
+          className="h-11 w-14 bg-transparent text-center text-base font-bold tabular-nums outline-none"
+          onBlur={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v !== value) onSet(Math.max(0, Math.min(max, v))) }}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+        <button className="h-11 w-11 text-2xl font-semibold text-zinc-600 disabled:opacity-30" onClick={() => onSet(value + 1)} disabled={value >= max} aria-label={`${label}: one more`}>+</button>
+      </div>
     </div>
   )
 }

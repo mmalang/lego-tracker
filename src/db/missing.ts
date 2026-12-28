@@ -23,6 +23,8 @@ export interface MissingLine {
   received: number
   /** On order or received beyond what's still missing (e.g. found in the pile after ordering). */
   overOrdered: number
+  /** Of the shortfall, how many she marked missing (broken, lost): certain to need replacing. */
+  markedMissing: number
   rows: MissingPiece[]
 }
 
@@ -45,6 +47,7 @@ export function computeMissing(parts: SetPart[], sets: LegoSet[], rows: MissingP
       needed: Math.max(0, shortfall - ordered - received),
       ordered, received,
       overOrdered: Math.max(0, ordered + received - shortfall),
+      markedMissing: Math.min(line.qtyMissing ?? 0, shortfall),
       rows: open,
     })
   }

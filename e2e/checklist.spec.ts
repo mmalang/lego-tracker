@@ -76,3 +76,34 @@ test('filter pieces by missing or found', async ({ page }) => {
   await expect(row).toBeVisible()
   await page.screenshot({ path: 'test-results/filter-found.png' })
 })
+
+test('mark a broken piece missing', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Add set' }).click()
+  await page.getByLabel('Set number').fill('90001')
+  await page.getByRole('button', { name: 'Look up' }).click()
+  await page.locator('section[aria-label="Add sets"]').getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByText('1 set · 0% of pieces found')).toBeVisible()
+  await page.locator('main li').getByText('Harbour Lighthouse').click()
+
+  // 5 of the 6 red 1x2 bricks found; the last one is broken.
+  await page.getByRole('button', { name: 'All 6 found: Brick 1 x 2, Red' }).click()
+  await page.getByLabel('Found one Brick 1 x 2, Red').locator('..').getByRole('button', { name: 'One less' }).click()
+  await page.getByRole('button', { name: 'More for Brick 1 x 2, Red: exact count or mark missing' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Brick 1 x 2, Red' })
+  await sheet.getByRole('button', { name: 'Mark it missing' }).click()
+  await expect(sheet.getByLabel('Missing or broken', { exact: true })).toHaveValue('1')
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-sheet.png' })
+  await sheet.getByRole('button', { name: 'Done' }).click()
+
+  await expect(page.getByText('1 missing', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Found one Brick 1 x 2, Red')).toBeDisabled() // nothing left to look for
+  await expect(page.getByText('1 marked missing', { exact: true })).toBeVisible()
+  await expect(page.getByText('33 to find')).toBeVisible() // 39 − 5 found − 1 missing
+  if (process.env.SHOT) await page.getByText('1 missing', { exact: true }).scrollIntoViewIfNeeded()
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-row.png' })
+
+  // It's on the Missing list, tagged.
+  await page.locator('nav').getByRole('button', { name: 'Missing' }).click()
+  await expect(page.getByText('1 broken/lost')).toBeVisible()
+})

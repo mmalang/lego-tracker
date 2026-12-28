@@ -251,3 +251,31 @@ describe('resetFound', () => {
     expect((await db.parts.where('setId').equals(setId).toArray()).map((p) => p.qtyFound).sort()).toEqual([1, 2, 4])
   })
 })
+
+describe('setMissing', () => {
+  it('marks pieces missing, capped at what is not found, and shows them on the Missing list', async () => {
+    const { setMissing, adjustFound } = await import('./sets')
+    const { computeMissing } = await import('./missing')
+    const setId = await addSet(sampleSet, [part('3001', 4, 6, 2)])
+    const [line] = await db.parts.where('setId').equals(setId).toArray()
+    expect(await setMissing(line.id, 9)).toBe(4) // only 4 aren't found
+    expect((await db.parts.get(line.id))!.qtyMissing).toBe(4)
+    const [m] = computeMissing(await db.parts.toArray(), await db.sets.toArray(), [])
+    expect(m).toMatchObject({ shortfall: 4, markedMissing: 4 })
+    // Finding one after all makes it no longer missing.
+    await adjustFound(line.id, 1)
+    expect(await db.parts.get(line.id)).toMatchObject({ qtyFound: 3, qtyMissing: 3 })
+    expect((await db.history.where('setId').equals(setId).toArray()).some((h) => h.action.startsWith('Marked 4 missing'))).toBe(true)
+  })
+
+  it('reset clears missing too, and undo brings it back', async () => {
+    const { setMissing, resetFound, undoChanges } = await import('./sets')
+    const setId = await addSet(sampleSet, [part('3001', 4, 6, 2)])
+    const [line] = await db.parts.where('setId').equals(setId).toArray()
+    await setMissing(line.id, 1)
+    const changes = await resetFound(setId)
+    expect(await db.parts.get(line.id)).toMatchObject({ qtyFound: 0, qtyMissing: 0 })
+    await undoChanges(changes)
+    expect(await db.parts.get(line.id)).toMatchObject({ qtyFound: 2, qtyMissing: 1 })
+  })
+})

@@ -204,6 +204,7 @@ function BySet({ lines, orders, selected, toggle, onReceive, onInstall, onCancel
                       <div className="text-sm font-semibold">{l.shortfall || l.ordered + l.received} × {l.line.partName}</div>
                       <div className="mb-1 flex items-center gap-1 text-xs text-zinc-500">
                         <Swatch rgb={l.line.colorRgb} size={12} />{l.line.colorName} · {l.line.partNum}{l.line.group !== 'set' ? ` · ${l.line.group}` : ''}
+                        {l.markedMissing > 0 && <span className="ml-1 rounded-full bg-orange-100 px-1.5 font-semibold text-orange-900 dark:bg-orange-950 dark:text-orange-200">{l.markedMissing} broken/lost</span>}
                       </div>
                       <Counts l={l} />
                     </button>
@@ -259,7 +260,9 @@ function ByPart({ lines, selected, toggle }: { lines: MissingLine[]; selected: S
             <ViewablePartImage size={44} part={{ ...g.lines[0].line, imageUrl: g.imageUrl }} />
             <div className="min-w-0 flex-1">
               <div className="text-sm font-semibold">{g.needed + g.ordered + g.received} × {g.partName}</div>
-              <div className="mb-1 flex items-center gap-1 text-xs text-zinc-500"><Swatch rgb={g.colorRgb} size={12} />{g.colorName} · {g.lines.map((l) => l.set.name).join(', ')}</div>
+              <div className="mb-1 flex flex-wrap items-center gap-1 text-xs text-zinc-500"><Swatch rgb={g.colorRgb} size={12} />{g.colorName} · {g.lines.map((l) => l.set.name).join(', ')}
+                {g.lines.some((l) => l.markedMissing > 0) && <span className="rounded-full bg-orange-100 px-1.5 font-semibold text-orange-900 dark:bg-orange-950 dark:text-orange-200">{g.lines.reduce((n, l) => n + l.markedMissing, 0)} broken/lost</span>}
+              </div>
               <Counts l={g} />
             </div>
           </li>
