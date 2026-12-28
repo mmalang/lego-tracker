@@ -57,6 +57,12 @@ export interface SetPart {
   imageUrl: string | null
   qtyNeeded: number
   qtyFound: number
+  /**
+   * Pieces she knows won't turn up (broken, lost): stop looking for them in the
+   * pile. They still count as missing, to replace. found + missing ≤ needed.
+   * Absent on lines saved before this existed, which means 0.
+   */
+  qtyMissing?: number
   isSpare: boolean
   isSticker: boolean
   /** 'set' for the main build, or the minifig's name for minifigure parts. */

@@ -84,7 +84,9 @@ export async function adjustFound(partId: string, delta: number): Promise<number
     const next = Math.max(0, Math.min(p.qtyNeeded, p.qtyFound + delta))
     const applied = next - p.qtyFound
     if (applied === 0) return 0
-    await db.parts.update(partId, { qtyFound: next })
+    // Found one that was marked missing after all: it's no longer missing.
+    const missing = Math.min(p.qtyMissing ?? 0, p.qtyNeeded - next)
+    await db.parts.update(partId, missing === (p.qtyMissing ?? 0) ? { qtyFound: next } : { qtyFound: next, qtyMissing: missing })
     await db.sets.update(p.setId, { updatedAt: Date.now() })
     await logCountChange(`found:${partId}`, 'setPart', partId, p.setId, `${p.partName}, ${p.colorName}`, applied, next)
     return applied
@@ -119,6 +121,28 @@ export function progressOf(parts: Pick<SetPart, 'qtyNeeded' | 'qtyFound' | 'isSp
 export interface CountChange {
   partId: string
   applied: number
+  /** Pieces marked missing before a reset cleared them, so Undo can put them back. */
+  missingBefore?: number
+}
+
+/**
+ * Marks how many of a line she knows are missing (broken or lost), so she
+ * stops looking for them. Can't be more than what isn't found. Returns the change.
+ */
+export async function setMissing(partId: string, qty: number): Promise<number> {
+  return db.transaction('rw', db.parts, db.sets, db.history, async () => {
+    const p = await db.parts.get(partId)
+    if (!p) throw new Error(`Part line ${partId} not found`)
+    const before = p.qtyMissing ?? 0
+    const next = Math.max(0, Math.min(p.qtyNeeded - p.qtyFound, Math.round(qty)))
+    if (next === before) return 0
+    await db.parts.update(partId, { qtyMissing: next })
+    await db.sets.update(p.setId, { updatedAt: Date.now() })
+    await logActivity('setPart', partId,
+      next ? `Marked ${next} missing: ${p.partName}, ${p.colorName}` : `No longer missing: ${p.partName}, ${p.colorName}`,
+      { setId: p.setId, before: { missing: before }, after: { missing: next } })
+    return next - before
+  })
 }
 
 /** Marks every (non-spare) line of a set as found. Returns the changes so they can be undone. */
@@ -133,19 +157,24 @@ export async function markAllFound(setId: string): Promise<CountChange[]> {
   return changes
 }
 
-/** Sets every line of a set (spares too) back to 0 found. Returns the changes so they can be undone. */
+/** Sets every line of a set (spares too) back to 0 found and 0 marked missing. Returns the changes so they can be undone. */
 export async function resetFound(setId: string): Promise<CountChange[]> {
   const parts = await db.parts.where('setId').equals(setId).toArray()
   const changes: CountChange[] = []
   for (const p of parts) {
-    if (p.qtyFound === 0) continue
-    const applied = await adjustFound(p.id, -p.qtyFound)
-    if (applied) changes.push({ partId: p.id, applied })
+    const missingBefore = p.qtyMissing ?? 0
+    if (p.qtyFound === 0 && !missingBefore) continue
+    const applied = p.qtyFound ? await adjustFound(p.id, -p.qtyFound) : 0
+    if (missingBefore) await setMissing(p.id, 0)
+    changes.push({ partId: p.id, applied, ...(missingBefore ? { missingBefore } : {}) })
   }
   return changes
 }
 
 /** Reverses changes returned by adjustFound / markAllFound / resetFound. */
 export async function undoChanges(changes: CountChange[]): Promise<void> {
-  for (const c of [...changes].reverse()) await adjustFound(c.partId, -c.applied)
+  for (const c of [...changes].reverse()) {
+    if (c.applied) await adjustFound(c.partId, -c.applied)
+    if (c.missingBefore) await setMissing(c.partId, c.missingBefore)
+  }
 }
